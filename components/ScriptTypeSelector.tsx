@@ -1,5 +1,5 @@
-import React from 'react';
-import { Newspaper, Mic } from 'lucide-react';
+import React, { useState } from 'react';
+import { Newspaper, Mic, ChevronDown, ChevronUp } from 'lucide-react';
 import { ScriptType } from '../types';
 import { UI_STRINGS_MY } from '../constants';
 
@@ -29,11 +29,25 @@ const ScriptTypeSelector: React.FC<ScriptTypeSelectorProps> = ({
   selectedType,
   onTypeChange,
 }) => {
+  const [showDetails, setShowDetails] = useState(false);
+
   return (
     <div className="space-y-3">
-      <label className="block text-sm font-semibold text-stone-800 font-sans">
-        {UI_STRINGS_MY.CONTENT_TYPE_LABEL}
-      </label>
+      <div className="flex items-center justify-between gap-2">
+        <label className="block text-sm font-semibold text-stone-800 font-sans">
+          {UI_STRINGS_MY.CONTENT_TYPE_LABEL}
+        </label>
+        <button
+          type="button"
+          onClick={() => setShowDetails((prev) => !prev)}
+          aria-expanded={showDetails}
+          className="text-xs font-sans font-medium text-stone-500 hover:text-stone-800 inline-flex items-center gap-1 cursor-pointer py-0.5"
+        >
+          <span>{showDetails ? 'ရှင်းလင်းချက် ပိတ်ရန်' : 'ရှင်းလင်းချက်'}</span>
+          {showDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+        </button>
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {CONTENT_TYPE_OPTIONS.map((option) => {
           const Icon = option.icon;
@@ -44,20 +58,24 @@ const ScriptTypeSelector: React.FC<ScriptTypeSelectorProps> = ({
               type="button"
               onClick={() => onTypeChange(option.value)}
               aria-pressed={isSelected}
-              className={`min-h-[76px] flex items-start text-left p-4 rounded-xl border transition-colors cursor-pointer ${
+              className={`ios-pressable min-h-[56px] flex items-center text-left px-4 py-3 rounded-xl border transition-colors cursor-pointer ${
                 isSelected
                   ? 'bg-blue-50/70 border-blue-600 shadow-xs'
                   : 'bg-white border-stone-200 hover:bg-stone-50 hover:border-stone-300'
               }`}
             >
-              <div className={`p-2.5 rounded-lg mr-3.5 border ${option.iconStyle} shrink-0`}>
+              <div className={`p-2 rounded-lg mr-3 border ${option.iconStyle} shrink-0`}>
                 <Icon className="w-4 h-4" />
               </div>
               <div className="space-y-1 min-w-0">
                 <p className="text-xs sm:text-sm font-semibold text-stone-950 font-sans leading-snug">
                   {option.label}
                 </p>
-                <p className="text-xs text-stone-600 font-sans leading-relaxed">{option.desc}</p>
+                {showDetails && (
+                  <p className="text-xs text-stone-600 font-sans leading-relaxed animate-fade-in">
+                    {option.desc}
+                  </p>
+                )}
               </div>
             </button>
           );

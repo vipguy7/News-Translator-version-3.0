@@ -9,17 +9,41 @@ import {
   ContentStyleType,
   GeneratedScriptResponse,
   InputMode,
+  ModelFailoverInfo,
+  ModelHealthSnapshot,
   NewsBulletinsGeneratorResult,
   NewsTitleGeneratorResult,
   OutputLengthMode,
+  PreferredModelOption,
   ScriptType,
 } from '../types';
 import { generateCacheKey, getFromCache, setInCache } from './cacheService';
 
 let activeCustomApiKey: string | undefined = undefined;
+let activePreferredModel: PreferredModelOption = 'auto';
 
 export const setCustomApiKeyForGemini = (key?: string) => {
   activeCustomApiKey = key;
+};
+
+export const setPreferredGeminiModel = (model: PreferredModelOption) => {
+  activePreferredModel = model;
+};
+
+export const getPreferredGeminiModel = (): PreferredModelOption => activePreferredModel;
+
+const getPreferredModelPayload = (): string | undefined =>
+  activePreferredModel === 'auto' ? undefined : activePreferredModel;
+
+export const fetchModelHealthPool = async (): Promise<ModelHealthSnapshot[]> => {
+  try {
+    const response = await fetch('/api/model-health');
+    if (!response.ok) return [];
+    const data = await response.json();
+    return Array.isArray(data.models) ? data.models : [];
+  } catch {
+    return [];
+  }
 };
 
 export const getHeaders = (): Record<string, string> => {
@@ -129,7 +153,12 @@ const generateScriptInternal = async (
   const response = await fetch('/api/generate-script', {
     method: 'POST',
     headers: getHeaders(),
-    body: JSON.stringify({ prompt, useSearchGrounding, systemInstruction }),
+    body: JSON.stringify({
+      prompt,
+      useSearchGrounding,
+      systemInstruction,
+      preferredModel: getPreferredModelPayload(),
+    }),
   });
 
   if (!response.ok) {
@@ -145,12 +174,12 @@ const generateScriptInternal = async (
 const translateEnglishToLiteralBurmese = async (
   englishText: string,
   customGlossary?: BurmeseGlossaryEntry[]
-): Promise<string> => {
+): Promise<{ translatedText: string; modelInfo?: ModelFailoverInfo }> => {
   const glossaryBlock = formatCustomGlossaryPrompt(customGlossary);
   const cachePayload = { englishText, glossaryBlock, purpose: 'literal-en-my-v5' };
   const cacheKey = await generateCacheKey(cachePayload);
   const cached = getFromCache<string>(cacheKey);
-  if (cached) return cached;
+  if (cached) return { translatedText: cached };
 
   const response = await fetch('/api/translate', {
     method: 'POST',
@@ -158,6 +187,7 @@ const translateEnglishToLiteralBurmese = async (
     body: JSON.stringify({
       text: `Translate the following English content literally into Burmese without omitting any facts or distorting any meaning:\n\n"""\n${englishText}\n"""`,
       systemInstruction: `${SYSTEM_INSTRUCTION_TRANSLATOR_EN_TO_MY}${glossaryBlock}`,
+      preferredModel: getPreferredModelPayload(),
     }),
   });
   if (!response.ok) {
@@ -166,7 +196,7 @@ const translateEnglishToLiteralBurmese = async (
   }
   const data = await response.json();
   setInCache(cacheKey, data.translatedText);
-  return data.translatedText;
+  return { translatedText: data.translatedText, modelInfo: data.modelInfo };
 };
 
 export const generateNewsContent = async (params: {
@@ -183,9 +213,12 @@ export const generateNewsContent = async (params: {
 
   const isSourceBurmese = containsMostlyBurmese(rawSourceText);
   let referenceLiteralTranslation: string | undefined = undefined;
+  let translationModelInfo: ModelFailoverInfo | undefined = undefined;
 
   if (!isSourceBurmese) {
-    referenceLiteralTranslation = await translateEnglishToLiteralBurmese(rawSourceText, customGlossary);
+    const translationResult = await translateEnglishToLiteralBurmese(rawSourceText, customGlossary);
+    referenceLiteralTranslation = translationResult.translatedText;
+    translationModelInfo = translationResult.modelInfo;
   }
 
   const glossaryBlock = formatCustomGlossaryPrompt(customGlossary);
@@ -229,6 +262,7 @@ ${
     intermediateTranslation: referenceLiteralTranslation,
     sources: scriptResponse.sources,
     fromCache: scriptResponse.fromCache,
+    modelInfo: scriptResponse.modelInfo || translationModelInfo,
   };
 };
 
@@ -259,7 +293,11 @@ export const generateNewsTitles = async (
   const response = await fetch('/api/generate-titles', {
     method: 'POST',
     headers: getHeaders(),
-    body: JSON.stringify({ content: contentText, customRulesText }),
+    body: JSON.stringify({
+      content: contentText,
+      customRulesText,
+      preferredModel: getPreferredModelPayload(),
+    }),
   });
 
   if (!response.ok) {
@@ -268,8 +306,12 @@ export const generateNewsTitles = async (
   }
 
   const data = await response.json();
-  setInCache(cacheKey, data.titlesResult);
-  return data.titlesResult;
+  const resultWithModel: NewsTitleGeneratorResult = {
+    ...data.titlesResult,
+    modelInfo: data.modelInfo,
+  };
+  setInCache(cacheKey, resultWithModel);
+  return resultWithModel;
 };
 
 export const generateNewsBulletins = async (
@@ -285,7 +327,11 @@ export const generateNewsBulletins = async (
   const response = await fetch('/api/generate-bulletins', {
     method: 'POST',
     headers: getHeaders(),
-    body: JSON.stringify({ content: contentText, customRulesText }),
+    body: JSON.stringify({
+      content: contentText,
+      customRulesText,
+      preferredModel: getPreferredModelPayload(),
+    }),
   });
 
   if (!response.ok) {
@@ -294,8 +340,12 @@ export const generateNewsBulletins = async (
   }
 
   const data = await response.json();
-  setInCache(cacheKey, data.bulletinsResult);
-  return data.bulletinsResult;
+  const resultWithModel: NewsBulletinsGeneratorResult = {
+    ...data.bulletinsResult,
+    modelInfo: data.modelInfo,
+  };
+  setInCache(cacheKey, resultWithModel);
+  return resultWithModel;
 };
 
 export const extractKeywords = async (scriptText: string): Promise<string[]> => {
@@ -314,6 +364,7 @@ Keywords:`;
     body: JSON.stringify({
       prompt,
       systemInstruction: `You are an AI assistant that extracts relevant keywords from text. Respond only with the keywords.`,
+      preferredModel: getPreferredModelPayload(),
     }),
   });
 
@@ -343,7 +394,11 @@ export const proofreadScript = async (
   const response = await fetch('/api/proofread', {
     method: 'POST',
     headers: getHeaders(),
-    body: JSON.stringify({ script: originalScript, customRulesText }),
+    body: JSON.stringify({
+      script: originalScript,
+      customRulesText,
+      preferredModel: getPreferredModelPayload(),
+    }),
   });
 
   if (!response.ok) {
@@ -369,7 +424,10 @@ export const generateSEOMetadata = async (
   const response = await fetch('/api/generate-seo', {
     method: 'POST',
     headers: getHeaders(),
-    body: JSON.stringify({ script: scriptText }),
+    body: JSON.stringify({
+      script: scriptText,
+      preferredModel: getPreferredModelPayload(),
+    }),
   });
 
   if (!response.ok) {
@@ -393,7 +451,10 @@ export const categorizeNews = async (scriptText: string): Promise<string> => {
   const response = await fetch('/api/categorize-news', {
     method: 'POST',
     headers: getHeaders(),
-    body: JSON.stringify({ script: scriptText }),
+    body: JSON.stringify({
+      script: scriptText,
+      preferredModel: getPreferredModelPayload(),
+    }),
   });
 
   if (!response.ok) {

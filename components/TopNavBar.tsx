@@ -64,7 +64,7 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
                     : 'hover:text-stone-900'
                 }`}
               >
-                ဝေါဟာရ Excel စာရင်း
+                ဝေါဟာရ Google Sheet
               </button>
             </>
           )}
@@ -147,7 +147,7 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
                   activeView === 'glossary' ? 'bg-emerald-50 text-emerald-800 font-semibold' : 'text-stone-700 hover:bg-stone-100'
                 }`}
               >
-                ဝေါဟာရ Excel စာရင်း (Managing Editor)
+                ဝေါဟာရ Google Sheet (Managing Editor)
               </button>
             </>
           )}

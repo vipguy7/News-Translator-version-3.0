@@ -5,6 +5,7 @@ import {
   createUserWithEmailAndPassword,
   signOut,
   signInWithPopup,
+  reauthenticateWithPopup,
   GoogleAuthProvider,
   sendPasswordResetEmail,
   getRedirectResult,
@@ -21,6 +22,12 @@ import {
   getLocalDateString,
 } from '../services/firebaseService';
 import { setCustomApiKeyForGemini } from '../services/geminiService';
+import {
+  GOOGLE_WORKSPACE_SCOPES,
+  setGoogleWorkspaceAccessToken,
+  clearGoogleWorkspaceAccessToken,
+  getGoogleWorkspaceAccessToken,
+} from '../services/googleSheetsService';
 
 export interface ToastNotifier {
   showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -31,6 +38,10 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [isGoogleSigningIn, setIsGoogleSigningIn] = useState<boolean>(false);
+  const [isConnectingGoogleSheets, setIsConnectingGoogleSheets] = useState<boolean>(false);
+  const [hasGoogleSheetsToken, setHasGoogleSheetsToken] = useState<boolean>(
+    Boolean(getGoogleWorkspaceAccessToken())
+  );
   const [isSubmittingAuth, setIsSubmittingAuth] = useState<boolean>(false);
   const [isSavingKey, setIsSavingKey] = useState<boolean>(false);
 
@@ -48,14 +59,25 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
   const [isPolicyOpen, setIsPolicyOpen] = useState<boolean>(false);
 
   useEffect(() => {
-    getRedirectResult(auth).catch((err) => {
-      console.warn('Google Redirect Result:', err?.message || err);
-    });
+    getRedirectResult(auth)
+      .then((result) => {
+        if (result) {
+          const credential = GoogleAuthProvider.credentialFromResult(result);
+          if (credential?.accessToken) {
+            setGoogleWorkspaceAccessToken(credential.accessToken);
+            setHasGoogleSheetsToken(true);
+          }
+        }
+      })
+      .catch((err) => {
+        console.warn('Google Redirect Result:', err?.message || err);
+      });
 
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setAuthLoading(true);
       if (user) {
         setCurrentUser(user);
+        setHasGoogleSheetsToken(Boolean(getGoogleWorkspaceAccessToken()));
         try {
           const [profile, access] = await Promise.all([
             getOrCreateUserProfile(user),
@@ -86,6 +108,8 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
         setCurrentUser(null);
         setUserProfile(null);
         setCustomApiKeyForGemini(undefined);
+        clearGoogleWorkspaceAccessToken();
+        setHasGoogleSheetsToken(false);
         setIsSelectedEditor(false);
         setIsManagingEditor(false);
         setNeedsEditorEmailVerification(false);
@@ -108,6 +132,13 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
       }
     }
   }, [currentUser]);
+
+  const createWorkspaceGoogleProvider = useCallback(() => {
+    const provider = new GoogleAuthProvider();
+    GOOGLE_WORKSPACE_SCOPES.forEach((scope) => provider.addScope(scope));
+    provider.setCustomParameters({ prompt: 'select_account' });
+    return provider;
+  }, []);
 
   const handleForgotPassword = useCallback(
     async (e: React.FormEvent) => {
@@ -175,10 +206,14 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
     if (isGoogleSigningIn) return;
     setAuthError(null);
     setIsGoogleSigningIn(true);
-    const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: 'select_account' });
+    const provider = createWorkspaceGoogleProvider();
     try {
-      await signInWithPopup(auth, provider);
+      const result = await signInWithPopup(auth, provider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      if (credential?.accessToken) {
+        setGoogleWorkspaceAccessToken(credential.accessToken);
+        setHasGoogleSheetsToken(true);
+      }
     } catch (err: any) {
       console.error('Google Sign-In error:', err);
       const code = err?.code || '';
@@ -206,10 +241,41 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
     } finally {
       setIsGoogleSigningIn(false);
     }
-  }, [isGoogleSigningIn]);
+  }, [isGoogleSigningIn, createWorkspaceGoogleProvider]);
+
+  const connectGoogleSheets = useCallback(async (): Promise<boolean> => {
+    if (isConnectingGoogleSheets) return false;
+    setIsConnectingGoogleSheets(true);
+    const provider = createWorkspaceGoogleProvider();
+    try {
+      const result = auth.currentUser
+        ? await reauthenticateWithPopup(auth.currentUser, provider)
+        : await signInWithPopup(auth, provider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      if (!credential?.accessToken) {
+        throw new Error('Google Sheets ချိတ်ဆက်ခွင့် Token မရရှိပါ။');
+      }
+      setGoogleWorkspaceAccessToken(credential.accessToken);
+      setHasGoogleSheetsToken(true);
+      notify('Google Sheets နှင့် Google Drive ကို ချိတ်ဆက်ပြီးပါပြီ။', 'success');
+      return true;
+    } catch (err: any) {
+      console.error('Connect Google Sheets error:', err);
+      notify(err?.message || 'Google Sheets ချိတ်ဆက်ခြင်း မအောင်မြင်ပါ။', 'error');
+      return false;
+    } finally {
+      setIsConnectingGoogleSheets(false);
+    }
+  }, [isConnectingGoogleSheets, createWorkspaceGoogleProvider, notify]);
+
+  const refreshTokenStatus = useCallback(() => {
+    setHasGoogleSheetsToken(Boolean(getGoogleWorkspaceAccessToken()));
+  }, []);
 
   const handleSignOut = useCallback(async () => {
     try {
+      clearGoogleWorkspaceAccessToken();
+      setHasGoogleSheetsToken(false);
       await signOut(auth);
       onSignOutReset?.();
     } catch (err) {
@@ -285,6 +351,8 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
     userProfile,
     authLoading,
     isGoogleSigningIn,
+    isConnectingGoogleSheets,
+    hasGoogleSheetsToken,
     isSubmittingAuth,
     isSavingKey,
     isSelectedEditor,
@@ -309,6 +377,8 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
     handleForgotPassword,
     handleAuthEmailPassword,
     handleGoogleSignIn,
+    connectGoogleSheets,
+    refreshTokenStatus,
     handleSignOut,
     handleSaveApiKey,
     handleAgreePolicy,

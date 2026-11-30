@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import {
   InputMode,
   ContentStyleType,
@@ -9,6 +9,9 @@ import {
   NewsTitleGeneratorResult,
   NewsBulletinsGeneratorResult,
   BurmeseGlossaryEntry,
+  PreferredModelOption,
+  ModelFailoverInfo,
+  ModelHealthSnapshot,
 } from '../types';
 import { UI_STRINGS_MY } from '../constants';
 import {
@@ -20,6 +23,8 @@ import {
   extractKeywords,
   generateSEOMetadata,
   categorizeNews,
+  setPreferredGeminiModel,
+  fetchModelHealthPool,
 } from '../services/geminiService';
 import { clearAppCache } from '../services/cacheService';
 import { UserProfile } from '../services/firebaseService';
@@ -45,6 +50,7 @@ export function useNewsGeneration({
   const [selectedOutputLength, setSelectedOutputLength] = useState<OutputLengthMode>(
     OutputLengthMode.LONG_FORM
   );
+  const [preferredModel, setPreferredModel] = useState<PreferredModelOption>('auto');
 
   const [urlInput, setUrlInput] = useState<string>('');
   const [copiedTextInput, setCopiedTextInput] = useState<string>('');
@@ -59,6 +65,8 @@ export function useNewsGeneration({
   const [bulletinsResult, setBulletinsResult] = useState<NewsBulletinsGeneratorResult | null>(null);
   const [category, setCategory] = useState<string | null>(null);
   const [useSEO, setUseSEO] = useState<boolean>(true);
+  const [lastModelInfo, setLastModelInfo] = useState<ModelFailoverInfo | null>(null);
+  const [modelPoolHealth, setModelPoolHealth] = useState<ModelHealthSnapshot[]>([]);
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isGeneratingTitles, setIsGeneratingTitles] = useState<boolean>(false);
@@ -70,6 +78,42 @@ export function useNewsGeneration({
   const [diagnosticStatus, setDiagnosticStatus] = useState<string | null>(null);
   const [isDiagnosing, setIsDiagnosing] = useState<boolean>(false);
 
+  const refreshModelPoolHealth = useCallback(async () => {
+    const models = await fetchModelHealthPool();
+    if (models.length > 0) {
+      setModelPoolHealth(models);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshModelPoolHealth();
+  }, [refreshModelPoolHealth]);
+
+  const handlePreferredModelChange = useCallback((model: PreferredModelOption) => {
+    setPreferredModel(model);
+    setPreferredGeminiModel(model);
+  }, []);
+
+  const announceFailoverIfSwitched = useCallback(
+    (modelInfo?: ModelFailoverInfo) => {
+      if (!modelInfo) return;
+      setLastModelInfo(modelInfo);
+      if (modelInfo.switched) {
+        const reasonLabel =
+          modelInfo.failoverReason === 'token_exhausted'
+            ? 'Token/Quota ပြည့်သွားသဖြင့်'
+            : modelInfo.failoverReason === 'model_unavailable'
+              ? 'Model ယာယီမရရှိနိုင်သဖြင့်'
+              : 'Traffic Spike ဖြစ်ပေါ်သဖြင့်';
+        notify(
+          `${reasonLabel} မြန်မာစာသားနှင့် ကိုက်ညီသော ${modelInfo.modelLabel} (${modelInfo.modelUsed}) သို့ အလိုအလျောက် ပြောင်းလဲထုတ်လုပ်ပေးပြီးပါပြီ။`,
+          'info'
+        );
+      }
+    },
+    [notify]
+  );
+
   const resetOutputs = useCallback((keepError: boolean = false) => {
     setGeneratedScript(null);
     setIntermediateTranslation(null);
@@ -80,6 +124,7 @@ export function useNewsGeneration({
     setTitlesResult(null);
     setBulletinsResult(null);
     setCategory(null);
+    setLastModelInfo(null);
     if (!keepError) setError(null);
     setWasServedFromCache(false);
   }, []);
@@ -188,6 +233,7 @@ export function useNewsGeneration({
         setGroundingSources(response.sources || null);
         setWasServedFromCache(!!response.fromCache);
         setError(null);
+        announceFailoverIfSwitched(response.modelInfo);
 
         const cleanBodyForTools = response.script.split(/\n\n---\n/)[0];
 
@@ -212,6 +258,7 @@ export function useNewsGeneration({
         }
 
         await Promise.all(sideTasks);
+        refreshModelPoolHealth();
       } else {
         setError(`${UI_STRINGS_MY.ERROR_GENERATING_SCRIPT} (သက်ဆိုင်ရာ အကြောင်းအရာ ပြန်လည်မရရှိပါ)`);
       }
@@ -221,6 +268,7 @@ export function useNewsGeneration({
       setGeneratedScript(null);
       setIntermediateTranslation(null);
       setGroundingSources(null);
+      refreshModelPoolHealth();
     } finally {
       setIsLoading(false);
     }
@@ -236,6 +284,8 @@ export function useNewsGeneration({
     selectedOutputLength,
     useSEO,
     customGlossary,
+    announceFailoverIfSwitched,
+    refreshModelPoolHealth,
   ]);
 
   const handleGenerateTitles = useCallback(
@@ -259,10 +309,13 @@ export function useNewsGeneration({
           return await generateNewsTitles(content, customGlossary);
         });
         setTitlesResult(res);
+        announceFailoverIfSwitched(res.modelInfo);
         notify('SEO News Titles (ခေါင်းစဉ် ၅ မျိုး) ထုတ်ယူပြီးပါပြီ။', 'success');
+        refreshModelPoolHealth();
       } catch (e: any) {
         console.error('Title generation error:', e);
         setError(e.message || 'SEO ခေါင်းစဉ်များ ထုတ်ယူရာတွင် အမှားအယွင်းရှိပါသည်။');
+        refreshModelPoolHealth();
       } finally {
         setIsGeneratingTitles(false);
       }
@@ -278,6 +331,8 @@ export function useNewsGeneration({
       executeWithCreditCheck,
       customGlossary,
       notify,
+      announceFailoverIfSwitched,
+      refreshModelPoolHealth,
     ]
   );
 
@@ -302,10 +357,13 @@ export function useNewsGeneration({
           return await generateNewsBulletins(content, customGlossary);
         });
         setBulletinsResult(res);
+        announceFailoverIfSwitched(res.modelInfo);
         notify('SEO News Bulletins များ ထုတ်ယူပြီးပါပြီ။', 'success');
+        refreshModelPoolHealth();
       } catch (e: any) {
         console.error('Bulletins generation error:', e);
         setError(e.message || 'SEO သတင်းအနှစ်ချုပ်များ ထုတ်ယူရာတွင် အမှားအယွင်းရှိပါသည်။');
+        refreshModelPoolHealth();
       } finally {
         setIsGeneratingBulletins(false);
       }
@@ -321,6 +379,8 @@ export function useNewsGeneration({
       executeWithCreditCheck,
       customGlossary,
       notify,
+      announceFailoverIfSwitched,
+      refreshModelPoolHealth,
     ]
   );
 
@@ -337,14 +397,24 @@ export function useNewsGeneration({
       );
       setProofreadScriptContent(editedScript);
       notify('မဇ္ဈိမစံနှုန်းဖြင့် စာလုံးပေါင်းနှင့် ဝေါဟာရ စစ်ဆေးပြီးပါပြီ။', 'success');
+      refreshModelPoolHealth();
     } catch (e: any) {
       console.error('Proofreading error:', e);
       setError(e.message || UI_STRINGS_MY.ERROR_PROOFREADING_SCRIPT);
       setProofreadScriptContent(null);
+      refreshModelPoolHealth();
     } finally {
       setIsProofreading(false);
     }
-  }, [generatedScript, isLoading, isProofreading, executeWithCreditCheck, notify, customGlossary]);
+  }, [
+    generatedScript,
+    isLoading,
+    isProofreading,
+    executeWithCreditCheck,
+    notify,
+    customGlossary,
+    refreshModelPoolHealth,
+  ]);
 
   const handleExtractKeywords = useCallback(async () => {
     if (!generatedScript || isLoading || isProofreading || isExtractingKeywords) return;
@@ -356,6 +426,7 @@ export function useNewsGeneration({
       const mainScriptContent = generatedScript.split(/\n\n---\n/)[0];
       const keywords = await executeWithCreditCheck(() => extractKeywords(mainScriptContent));
       setExtractedKeywords(keywords);
+      refreshModelPoolHealth();
     } catch (e: any) {
       console.error('Keyword extraction error:', e);
       setError(e.message || UI_STRINGS_MY.ERROR_EXTRACTING_KEYWORDS);
@@ -363,7 +434,14 @@ export function useNewsGeneration({
     } finally {
       setIsExtractingKeywords(false);
     }
-  }, [generatedScript, isLoading, isProofreading, isExtractingKeywords, executeWithCreditCheck]);
+  }, [
+    generatedScript,
+    isLoading,
+    isProofreading,
+    isExtractingKeywords,
+    executeWithCreditCheck,
+    refreshModelPoolHealth,
+  ]);
 
   const handleClearCache = useCallback(() => {
     clearAppCache();
@@ -372,7 +450,7 @@ export function useNewsGeneration({
 
   const handleAutoDiagnoseApi = useCallback(async () => {
     setIsDiagnosing(true);
-    setDiagnosticStatus('စနစ် ချိတ်ဆက်မှုကို ဆန်းစစ်နေပါသည်...');
+    setDiagnosticStatus('စနစ် ချိတ်ဆက်မှုနှင့် Burmese Model Pool ကို ဆန်းစစ်နေပါသည်...');
     try {
       const customKey = userProfile?.customApiKey?.trim();
       const response = await fetch('/api/diagnose-api-status', {
@@ -381,11 +459,24 @@ export function useNewsGeneration({
           'Content-Type': 'application/json',
           ...(customKey ? { 'X-Custom-Gemini-Key': customKey } : {}),
         },
+        body: JSON.stringify({
+          preferredModel: preferredModel === 'auto' ? undefined : preferredModel,
+        }),
       });
       const result = await response.json();
+      if (Array.isArray(result?.models)) {
+        setModelPoolHealth(result.models);
+      }
       if (response.ok && result?.status === 'success') {
-        setDiagnosticStatus('Gemini API နှင့် MZM စနစ် ချိတ်ဆက်မှု အပြည့်အဝ ကောင်းမွန်နေပါသည်။');
-        setTimeout(() => setDiagnosticStatus(null), 6000);
+        const modelLine = result?.modelInfo
+          ? `Active Model: ${result.modelInfo.modelLabel} (${result.modelInfo.modelUsed})${
+              result.modelInfo.switched ? ' [Auto-Failover]' : ''
+            }`
+          : '';
+        setDiagnosticStatus(
+          `Gemini API နှင့် MZM Burmese Failover Pool ချိတ်ဆက်မှု ကောင်းမွန်နေပါသည်။\n${modelLine}`.trim()
+        );
+        setTimeout(() => setDiagnosticStatus(null), 7000);
       } else {
         setDiagnosticStatus(
           `စစ်ဆေးတွေ့ရှိချက်: ${result.reason || 'မသိရှိရသော အခြေအနေ'}\n\nအကြံပြုချက်: ${
@@ -398,7 +489,7 @@ export function useNewsGeneration({
     } finally {
       setIsDiagnosing(false);
     }
-  }, [userProfile]);
+  }, [userProfile, preferredModel]);
 
   const isSourceEmpty =
     selectedInputMode === InputMode.URL ? !urlInput.trim() : !copiedTextInput.trim();
@@ -440,6 +531,7 @@ export function useNewsGeneration({
     selectedContentType,
     selectedContentStyle,
     selectedOutputLength,
+    preferredModel,
     urlInput,
     copiedTextInput,
     generatedScript,
@@ -453,6 +545,8 @@ export function useNewsGeneration({
     category,
     useSEO,
     setUseSEO,
+    lastModelInfo,
+    modelPoolHealth,
     isLoading,
     isGeneratingTitles,
     isGeneratingBulletins,
@@ -463,6 +557,8 @@ export function useNewsGeneration({
     diagnosticStatus,
     isDiagnosing,
     resetOutputs,
+    handlePreferredModelChange,
+    refreshModelPoolHealth,
     handleInputModeChange,
     handleContentTypeChange,
     handleContentStyleChange,

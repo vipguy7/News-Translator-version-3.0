@@ -2,7 +2,7 @@
 
 @theme {
   --font-serif: "Noto Serif Myanmar", "Playfair Display", Georgia, serif;
-  --font-sans: "Noto Sans Myanmar", "Lora", system-ui, -apple-system, sans-serif;
+  --font-sans: "Noto Sans Myanmar", "Lora", system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-newspaper-title: "Noto Serif Myanmar", "Playfair Display", Georgia, serif;
   --font-newspaper-body: "Noto Sans Myanmar", "Lora", Georgia, serif;
@@ -70,6 +70,7 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Smooth entrance transitions */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -83,6 +84,205 @@
 
 .animate-fade-in {
   animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* iOS Cupertino Toast spring entrance */
+@keyframes iosToastSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ios-toast-enter {
+  animation: iosToastSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Authentic 12-blade iOS Activity Indicator */
+@keyframes iosSpinnerFade {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.14;
+  }
+}
+
+.ios-spinner {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.ios-spinner-blade {
+  position: absolute;
+  left: 46%;
+  top: 4%;
+  width: 8%;
+  height: 27%;
+  border-radius: 9999px;
+  background-color: currentColor;
+  transform-origin: 50% 170%;
+  animation: iosSpinnerFade 1s linear infinite;
+}
+
+.ios-spinner-blade:nth-child(1) { transform: rotate(0deg); animation-delay: -0.9167s; }
+.ios-spinner-blade:nth-child(2) { transform: rotate(30deg); animation-delay: -0.8333s; }
+.ios-spinner-blade:nth-child(3) { transform: rotate(60deg); animation-delay: -0.75s; }
+.ios-spinner-blade:nth-child(4) { transform: rotate(90deg); animation-delay: -0.6667s; }
+.ios-spinner-blade:nth-child(5) { transform: rotate(120deg); animation-delay: -0.5833s; }
+.ios-spinner-blade:nth-child(6) { transform: rotate(150deg); animation-delay: -0.5s; }
+.ios-spinner-blade:nth-child(7) { transform: rotate(180deg); animation-delay: -0.4167s; }
+.ios-spinner-blade:nth-child(8) { transform: rotate(210deg); animation-delay: -0.3333s; }
+.ios-spinner-blade:nth-child(9) { transform: rotate(240deg); animation-delay: -0.25s; }
+.ios-spinner-blade:nth-child(10) { transform: rotate(270deg); animation-delay: -0.1667s; }
+.ios-spinner-blade:nth-child(11) { transform: rotate(300deg); animation-delay: -0.0833s; }
+.ios-spinner-blade:nth-child(12) { transform: rotate(330deg); animation-delay: 0s; }
+
+/* Animated SVG Checkmark stroke draw & spring pop */
+@keyframes iosCheckDraw {
+  0% {
+    stroke-dashoffset: 24;
+    transform: scale(0.8);
+    opacity: 0.4;
+  }
+  65% {
+    stroke-dashoffset: 0;
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.ios-check-stroke {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 0;
+  transform-origin: center;
+  animation: iosCheckDraw 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+/* Interactive Copy button icon micro-lift */
+.copy-btn-interactive:hover .copy-sheet-front {
+  transform: translate(1px, -1px);
+}
+
+.copy-btn-interactive:hover .copy-sheet-back {
+  transform: translate(-1px, 1px);
+}
+
+.copy-btn-interactive:active {
+  transform: scale(0.96);
+}
+
+.copy-sheet-front,
+.copy-sheet-back {
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Interactive CSS equalizer / audio-news waveform bars */
+@keyframes iosWavePulse {
+  0%, 100% {
+    transform: scaleY(0.35);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.ios-wave-bar {
+  transform-origin: bottom center;
+  animation: iosWavePulse 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.ios-wave-bar:nth-child(1) { animation-delay: 0s; }
+.ios-wave-bar:nth-child(2) { animation-delay: 0.18s; }
+.ios-wave-bar:nth-child(3) { animation-delay: 0.36s; }
+.ios-wave-bar:nth-child(4) { animation-delay: 0.22s; }
+
+/* Active broadcast / radar pulse ring (only for live/active states) */
+@keyframes iosRadarPing {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.75;
+  }
+  75%, 100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.ios-radar-ring {
+  animation: iosRadarPing 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* iOS Skeleton Shimmer (compositor transform) */
+@keyframes iosShimmerSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.ios-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(231, 229, 228, 0.75);
+}
+
+.ios-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.65) 50%,
+    transparent 100%
+  );
+  animation: iosShimmerSweep 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Tactile iOS card / control press */
+.ios-pressable {
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.ios-pressable:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Interactive CSS document scan line for proofreading / loading */
+@keyframes iosScanLine {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(220%);
+    opacity: 0.2;
+  }
+}
+
+.ios-scan-beam {
+  animation: iosScanLine 1.8s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,19 +1,19 @@
 import React, { useState } from 'react';
 import {
-  Copy,
   Newspaper,
   LayoutGrid,
   Sparkles,
   Bookmark,
   Link as LinkIcon,
-  Check,
   TrendingUp,
   Tag,
   Info,
   ShieldAlert,
 } from 'lucide-react';
-import { GroundingChunk, SEOData } from '../types';
+import { GroundingChunk, ModelFailoverInfo, SEOData } from '../types';
 import { UI_STRINGS_MY } from '../constants';
+import CopyButton from './CopyButton';
+import { IosWaveIndicator } from './IosSpinner';
 
 interface ScriptDisplayProps {
   script: string | null;
@@ -21,7 +21,17 @@ interface ScriptDisplayProps {
   seoData?: SEOData[] | SEOData | null;
   category?: string | null;
   wasServedFromCache?: boolean;
+  modelInfo?: ModelFailoverInfo | null;
+  onNotify?: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
+
+const stripMarkdownFormatting = (text: string): string => {
+  return text
+    .replace(/^#+\s+/gm, '')
+    .replace(/\*\*/g, '')
+    .replace(/\*/g, '')
+    .trim();
+};
 
 const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
   script,
@@ -29,9 +39,10 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
   seoData,
   category,
   wasServedFromCache = false,
+  modelInfo,
+  onNotify,
 }) => {
   const [activeLayout, setActiveLayout] = useState<'newspaper' | 'bento'>('newspaper');
-  const [copied, setCopied] = useState<boolean>(false);
 
   if (!script) {
     return (
@@ -78,20 +89,14 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
     return `သတင်းအချက်အလက် အပိုင်း (${index + 1})`;
   };
 
-  const handleCopy = () => {
-    const stripFormat = (text: string) => {
-      return text
-        .replace(/^#+\s+/gm, '')
-        .replace(/\*\*/g, '')
-        .replace(/\*/g, '')
-        .trim();
-    };
+  const cleanBodyText = stripMarkdownFormatting(mainScriptContent || '');
 
+  const buildFullCopyText = (): string => {
     let textToCopy = singleSeoData ? `${singleSeoData.optimizedTitle}\n\n` : '';
-    textToCopy += stripFormat(mainScriptContent || '');
+    textToCopy += cleanBodyText;
 
     if (additionalInfo) {
-      textToCopy += `\n\n---\n${stripFormat(additionalInfo)}`;
+      textToCopy += `\n\n---\n${stripMarkdownFormatting(additionalInfo)}`;
     }
 
     if (singleSeoData) {
@@ -103,21 +108,37 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
         .join(' ')}`;
     }
 
-    navigator.clipboard.writeText(textToCopy);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    return textToCopy;
   };
+
+  const formattedHashtags =
+    singleSeoData?.hashtags
+      ?.slice(0, 3)
+      .map((t) => `#${t.replace(/^#/, '')}`)
+      .join(' ') || '';
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-stone-200 pb-4 gap-4">
         <div>
-          <h2 className="font-serif text-xl font-bold text-stone-900 flex items-center gap-2">
+          <h2 className="font-serif text-xl font-bold text-stone-900 flex items-center gap-2.5">
             <Sparkles className="w-5 h-5 text-blue-700 shrink-0" />
             <span>{UI_STRINGS_MY.GENERATED_SCRIPT_HEADING}</span>
+            <IosWaveIndicator className="text-blue-600/80 hidden sm:inline-flex" />
           </h2>
           <div className="flex flex-wrap items-center gap-2 text-xs text-stone-600 font-sans mt-1">
             <span>မဇ္ဈိမစံနှုန်းနှင့်အညီ ပြင်ဆင်ထားသော သတင်းစာမူ</span>
+            {modelInfo?.modelLabel && (
+              <>
+                <span aria-hidden="true" className="text-stone-300">
+                  ·
+                </span>
+                <span className="font-medium text-stone-800">
+                  {modelInfo.modelLabel}
+                  {modelInfo.switched ? ' (Auto-Failover)' : ''}
+                </span>
+              </>
+            )}
             {wasServedFromCache && (
               <>
                 <span aria-hidden="true" className="text-stone-300">
@@ -129,13 +150,13 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center bg-stone-100 border border-stone-200 rounded-xl p-1">
             <button
               type="button"
               onClick={() => setActiveLayout('newspaper')}
               aria-pressed={activeLayout === 'newspaper'}
-              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-sans font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`ios-pressable min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-sans font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeLayout === 'newspaper'
                   ? 'bg-blue-600 text-white shadow-xs'
                   : 'text-stone-700 hover:text-stone-900'
@@ -148,7 +169,7 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
               type="button"
               onClick={() => setActiveLayout('bento')}
               aria-pressed={activeLayout === 'bento'}
-              className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-sans font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`ios-pressable min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-sans font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeLayout === 'bento'
                   ? 'bg-blue-600 text-white shadow-xs'
                   : 'text-stone-700 hover:text-stone-900'
@@ -159,25 +180,23 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={handleCopy}
-            className={`min-h-[40px] text-xs font-sans font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors ${
-              copied ? 'bg-emerald-700 text-white' : 'bg-stone-900 hover:bg-stone-800 text-white'
-            }`}
-          >
-            {copied ? (
-              <>
-                <Check className="w-3.5 h-3.5 shrink-0" />
-                <span>ကူးယူပြီး</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-3.5 h-3.5 shrink-0" />
-                <span>စာမူကူးယူရန်</span>
-              </>
-            )}
-          </button>
+          <CopyButton
+            textToCopy={cleanBodyText}
+            label="Body ကူးယူရန်"
+            copiedLabel="Body ကူးယူပြီး"
+            toastMessage="သတင်းစာကိုယ်ထည် (Body) ကို Clipboard သို့ ကူးယူပြီးပါပြီ။"
+            onNotify={onNotify}
+            variant="subtle"
+          />
+
+          <CopyButton
+            textToCopy={buildFullCopyText()}
+            label="စာမူအပြည့်အစုံ ကူးယူရန်"
+            copiedLabel="ကူးယူပြီး"
+            toastMessage="သတင်းစာမူ အပြည့်အစုံကို Clipboard သို့ ကူးယူပြီးပါပြီ။"
+            onNotify={onNotify}
+            variant="primary"
+          />
         </div>
       </div>
 
@@ -201,9 +220,18 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
               </div>
 
               {singleSeoData?.optimizedTitle && (
-                <h3 className="font-serif text-xl sm:text-2xl font-bold text-stone-950 leading-snug mb-5 pb-4 border-b border-stone-200">
-                  {singleSeoData.optimizedTitle}
-                </h3>
+                <div className="mb-5 pb-4 border-b border-stone-200 flex items-start justify-between gap-3">
+                  <h3 className="font-serif text-xl sm:text-2xl font-bold text-stone-950 leading-snug">
+                    {singleSeoData.optimizedTitle}
+                  </h3>
+                  <CopyButton
+                    textToCopy={singleSeoData.optimizedTitle}
+                    label="Copy"
+                    toastMessage="သတင်းခေါင်းစဉ်ကို ကူးယူပြီးပါပြီ။"
+                    onNotify={onNotify}
+                    variant="inline"
+                  />
+                </div>
               )}
 
               <div className="space-y-5 max-w-prose">
@@ -216,7 +244,7 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
                         className="p-4 bg-amber-50 border border-amber-300 rounded-xl flex items-start gap-2.5 text-amber-950"
                       >
                         <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-1" />
-                        <p className="myanmar-prose text-xs sm:text-sm font-medium leading-relaxed">
+                        <p className="myanmar-prose text-xs sm:text-sm font-medium leading-relaxed flex-1">
                           {cleaned}
                         </p>
                       </div>
@@ -224,12 +252,21 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
                   }
                   if (/^#[^\s]+(\s+#[^\s]+){1,}$/.test(cleaned)) {
                     return (
-                      <p
+                      <div
                         key={idx}
-                        className="pt-3 border-t border-stone-200 text-xs sm:text-sm font-sans font-semibold text-blue-800"
+                        className="pt-3 border-t border-stone-200 flex items-center justify-between gap-3"
                       >
-                        {cleaned}
-                      </p>
+                        <p className="text-xs sm:text-sm font-sans font-semibold text-blue-800">
+                          {cleaned}
+                        </p>
+                        <CopyButton
+                          textToCopy={cleaned}
+                          label="Copy"
+                          toastMessage="Hashtags များကို ကူးယူပြီးပါပြီ။"
+                          onNotify={onNotify}
+                          variant="inline"
+                        />
+                      </div>
                     );
                   }
                   if (idx === 0) {
@@ -272,9 +309,18 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
                       }`}
                     >
                       <h4 className="font-serif text-sm font-bold text-stone-900">{header}</h4>
-                      <span className="text-xs font-mono font-semibold text-stone-500 tabular-nums shrink-0">
-                        Part {idx + 1} of {paragraphs.length}
-                      </span>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <span className="text-xs font-mono font-semibold text-stone-500 tabular-nums">
+                          Part {idx + 1} of {paragraphs.length}
+                        </span>
+                        <CopyButton
+                          textToCopy={cleaned}
+                          label="Copy"
+                          toastMessage={`အပိုင်း (${idx + 1}) ကို Clipboard သို့ ကူးယူပြီးပါပြီ။`}
+                          onNotify={onNotify}
+                          variant="inline"
+                        />
+                      </div>
                     </div>
                     <div className="p-5 sm:p-6">
                       <p className="myanmar-prose text-[15px] sm:text-[16px] text-stone-900 whitespace-pre-wrap max-w-prose">
@@ -290,11 +336,18 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
           {additionalInfo && (
             <div className="p-4 bg-stone-50 border border-stone-200 rounded-xl text-xs sm:text-sm text-stone-700 font-sans whitespace-pre-wrap flex items-start gap-3">
               <Info className="w-4 h-4 text-stone-500 shrink-0 mt-0.5" />
-              <div className="space-y-1">
+              <div className="space-y-1 flex-1">
                 {additionalInfo.split('\n').map((line, index) => (
                   <p key={index}>{line}</p>
                 ))}
               </div>
+              <CopyButton
+                textToCopy={stripMarkdownFormatting(additionalInfo)}
+                label="Copy"
+                toastMessage="ဖြည့်စွက်အချက်အလက်များကို ကူးယူပြီးပါပြီ။"
+                onNotify={onNotify}
+                variant="inline"
+              />
             </div>
           )}
         </div>
@@ -333,10 +386,19 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
               </div>
 
               <div className="space-y-4">
-                <div className="space-y-1">
-                  <span className="text-xs font-sans font-semibold text-stone-600">
-                    {UI_STRINGS_MY.SEO_TITLE_LABEL}
-                  </span>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-sans font-semibold text-stone-600">
+                      {UI_STRINGS_MY.SEO_TITLE_LABEL}
+                    </span>
+                    <CopyButton
+                      textToCopy={singleSeoData.optimizedTitle}
+                      label="Copy"
+                      toastMessage="SEO Title ကို ကူးယူပြီးပါပြီ။"
+                      onNotify={onNotify}
+                      variant="inline"
+                    />
+                  </div>
                   <div className="bg-white border border-stone-200 p-3 rounded-xl">
                     <p className="text-xs sm:text-sm text-stone-900 font-serif font-medium leading-relaxed">
                       {singleSeoData.optimizedTitle}
@@ -344,10 +406,19 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <span className="text-xs font-sans font-semibold text-stone-600">
-                    {UI_STRINGS_MY.SEO_META_DESCRIPTION_LABEL}
-                  </span>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-sans font-semibold text-stone-600">
+                      {UI_STRINGS_MY.SEO_META_DESCRIPTION_LABEL}
+                    </span>
+                    <CopyButton
+                      textToCopy={singleSeoData.metaDescription}
+                      label="Copy"
+                      toastMessage="Meta Description ကို ကူးယူပြီးပါပြီ။"
+                      onNotify={onNotify}
+                      variant="inline"
+                    />
+                  </div>
                   <div className="bg-white border border-stone-200 p-3 rounded-xl">
                     <p className="text-xs sm:text-sm text-stone-700 font-sans leading-relaxed">
                       "{singleSeoData.metaDescription}"
@@ -356,21 +427,40 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="text-xs font-sans font-semibold text-stone-600">
-                    {UI_STRINGS_MY.SEO_HASHTAGS_LABEL}
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-sans font-semibold text-stone-600">
+                      {UI_STRINGS_MY.SEO_HASHTAGS_LABEL}
+                    </span>
+                    <CopyButton
+                      textToCopy={formattedHashtags}
+                      label="Copy All"
+                      toastMessage="Hashtags များကို ကူးယူပြီးပါပြီ။"
+                      onNotify={onNotify}
+                      variant="inline"
+                    />
+                  </div>
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs font-sans">
-                    {singleSeoData.hashtags.slice(0, 3).map((tag, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => navigator.clipboard.writeText(`#${tag.replace(/^#/, '')}`)}
-                        title="ကူးယူရန်"
-                        className="text-blue-700 hover:text-blue-900 hover:underline font-medium cursor-pointer"
-                      >
-                        #{tag.replace(/^#/, '')}
-                      </button>
-                    ))}
+                    {singleSeoData.hashtags.slice(0, 3).map((tag, i) => {
+                      const tagText = `#${tag.replace(/^#/, '')}`;
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(tagText);
+                              onNotify?.(`${tagText} ကို Clipboard သို့ ကူးယူပြီးပါပြီ။`, 'success');
+                            } catch {
+                              onNotify?.('ကူးယူ၍မရပါ။', 'error');
+                            }
+                          }}
+                          title="ကူးယူရန်"
+                          className="text-blue-700 hover:text-blue-900 hover:underline font-medium cursor-pointer"
+                        >
+                          {tagText}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>

@@ -34,6 +34,43 @@ export interface SEOData {
   metaDescription: string;
 }
 
+export type GeminiPoolModelId =
+  | 'gemini-4-hydrogen'
+  | 'gemini-3.8-flash'
+  | 'gemini-3.5-flash'
+  | 'gemini-3.2-flash'
+  | 'gemini-3.1-flash-lite';
+
+export type PreferredModelOption = 'auto' | GeminiPoolModelId;
+
+export interface ModelHealthSnapshot {
+  id: GeminiPoolModelId;
+  label: string;
+  tier: string;
+  burmeseProfile: string;
+  status: 'healthy' | 'cooldown' | 'unavailable';
+  cooldownSecondsRemaining: number;
+  lastEvent: 'ok' | 'token_exhausted' | 'spike_overload' | 'model_unavailable' | null;
+  lastError: string | null;
+  successCount: number;
+  failoverCount: number;
+}
+
+export interface ModelFailoverInfo {
+  modelUsed: GeminiPoolModelId;
+  modelLabel: string;
+  primaryModel: GeminiPoolModelId;
+  switched: boolean;
+  failoverReason?: 'token_exhausted' | 'spike_overload' | 'model_unavailable';
+  attempts: Array<{
+    model: GeminiPoolModelId;
+    label: string;
+    status: 'ok' | 'failed' | 'skipped_cooldown';
+    reason?: string;
+    detail?: string;
+  }>;
+}
+
 export interface GeneratedNewsTitleItem {
   angle: string;
   title: string;
@@ -44,6 +81,7 @@ export interface NewsTitleGeneratorResult {
   titles: GeneratedNewsTitleItem[];
   primaryKeyword: string;
   hashtags: string[];
+  modelInfo?: ModelFailoverInfo;
 }
 
 export interface GeneratedNewsBulletinItem {
@@ -56,6 +94,7 @@ export interface NewsBulletinsGeneratorResult {
   bulletins: GeneratedNewsBulletinItem[];
   tickerLine: string;
   hashtags: string[];
+  modelInfo?: ModelFailoverInfo;
 }
 
 export interface GeneratedScriptResponse {
@@ -67,6 +106,7 @@ export interface GeneratedScriptResponse {
   category?: string;
   titlesResult?: NewsTitleGeneratorResult;
   bulletinsResult?: NewsBulletinsGeneratorResult;
+  modelInfo?: ModelFailoverInfo;
 }
 
 export interface Candidate {

@@ -8,13 +8,16 @@ import { JSDOM } from 'jsdom';
 import { Readability } from '@mozilla/readability';
 
 import { 
-    GEMINI_MODEL_TEXT, 
     SYSTEM_INSTRUCTION_PROOFREADER,
     SYSTEM_INSTRUCTION_SEO_OPTIMIZER,
     SYSTEM_INSTRUCTION_TITLE_GENERATOR,
     SYSTEM_INSTRUCTION_BULLETINS_GENERATOR,
     SYSTEM_INSTRUCTION_CATEGORIZER,
 } from './constants.js';
+import {
+    generateContentWithAutoFailover,
+    getPoolHealthSnapshot,
+} from './server/geminiModelManager.js';
 
 async function startServer() {
   const app = express();
@@ -45,9 +48,15 @@ async function startServer() {
 
   // API Routes
 
+  app.get('/api/model-health', (_req, res) => {
+    res.json({
+      models: getPoolHealthSnapshot(),
+    });
+  });
+
   app.post('/api/generate-script', async (req, res) => {
     try {
-      const { prompt, useSearchGrounding, systemInstruction } = req.body;
+      const { prompt, useSearchGrounding, systemInstruction, preferredModel } = req.body;
       const ai = getAiClient(req);
 
       const tools: any[] = [];
@@ -55,46 +64,50 @@ async function startServer() {
         tools.push({ googleSearch: {} });
       }
 
-      const response = await ai.models.generateContent({
-        model: GEMINI_MODEL_TEXT,
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        config: {
-          systemInstruction: systemInstruction,
-          tools: tools.length > 0 ? tools : undefined,
-        }
-      });
+      const { response, modelInfo } = await generateContentWithAutoFailover(
+        ai,
+        {
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          config: {
+            systemInstruction: systemInstruction,
+            tools: tools.length > 0 ? tools : undefined,
+          },
+        },
+        { preferredModel }
+      );
 
       const text = response.text || '';
-      
+
       let sources = undefined;
-      // Extract grounding sources if available
       const candidate = (response as any).candidates?.[0];
       if (candidate?.groundingMetadata?.groundingChunks) {
         sources = candidate.groundingMetadata.groundingChunks;
       }
 
-      res.json({ script: text, sources });
+      res.json({ script: text, sources, modelInfo });
     } catch (error: any) {
       console.error('Error in /api/generate-script:', error);
       res.status(500).json({ error: error.message });
     }
   });
 
-
   app.post('/api/translate', async (req, res) => {
     try {
-      const { text, systemInstruction } = req.body;
+      const { text, systemInstruction, preferredModel } = req.body;
       const ai = getAiClient(req);
 
-      const response = await ai.models.generateContent({ 
-        model: GEMINI_MODEL_TEXT,
-        contents: [{ role: 'user', parts: [{ text }] }],
-        config: {
-          systemInstruction: systemInstruction
-        }
-      });
+      const { response, modelInfo } = await generateContentWithAutoFailover(
+        ai,
+        {
+          contents: [{ role: 'user', parts: [{ text }] }],
+          config: {
+            systemInstruction: systemInstruction,
+          },
+        },
+        { preferredModel }
+      );
 
-      res.json({ translatedText: response.text || '' });
+      res.json({ translatedText: response.text || '', modelInfo });
     } catch (error: any) {
       console.error('Error in /api/translate:', error);
       res.status(500).json({ error: error.message });
@@ -103,22 +116,25 @@ async function startServer() {
 
   app.post('/api/proofread', async (req, res) => {
     try {
-      const { script, customRulesText } = req.body;
+      const { script, customRulesText, preferredModel } = req.body;
       const ai = getAiClient(req);
 
       const fullInstruction = customRulesText
         ? `${SYSTEM_INSTRUCTION_PROOFREADER}\n\n${customRulesText}`
         : SYSTEM_INSTRUCTION_PROOFREADER;
 
-      const response = await ai.models.generateContent({ 
-        model: GEMINI_MODEL_TEXT,
-        contents: [{ role: 'user', parts: [{ text: script }] }],
-        config: {
-          systemInstruction: fullInstruction 
-        }
-      });
+      const { response, modelInfo } = await generateContentWithAutoFailover(
+        ai,
+        {
+          contents: [{ role: 'user', parts: [{ text: script }] }],
+          config: {
+            systemInstruction: fullInstruction,
+          },
+        },
+        { preferredModel }
+      );
 
-      res.json({ editedScript: response.text || '' });
+      res.json({ editedScript: response.text || '', modelInfo });
     } catch (error: any) {
       console.error('Error in /api/proofread:', error);
       res.status(500).json({ error: error.message });
@@ -127,21 +143,29 @@ async function startServer() {
 
   app.post('/api/generate-seo', async (req, res) => {
     try {
-      const { script } = req.body;
+      const { script, preferredModel } = req.body;
       const ai = getAiClient(req);
 
-      const response = await ai.models.generateContent({ 
-        model: GEMINI_MODEL_TEXT,
-        contents: [{ role: 'user', parts: [{ text: `Generate SEO metadata for this script: ${script.substring(0, 5000)}` }] }],
-        config: {
-          systemInstruction: SYSTEM_INSTRUCTION_SEO_OPTIMIZER,
-          responseMimeType: 'application/json'
-        }
-      });
+      const { response, modelInfo } = await generateContentWithAutoFailover(
+        ai,
+        {
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: `Generate SEO metadata for this script: ${script.substring(0, 5000)}` }],
+            },
+          ],
+          config: {
+            systemInstruction: SYSTEM_INSTRUCTION_SEO_OPTIMIZER,
+            responseMimeType: 'application/json',
+          },
+        },
+        { preferredModel }
+      );
 
       const text = response.text || '{}';
       const seoData = JSON.parse(text);
-      res.json({ seoData });
+      res.json({ seoData, modelInfo });
     } catch (error: any) {
       console.error('Error in /api/generate-seo:', error);
       res.status(500).json({ error: error.message });
@@ -150,56 +174,59 @@ async function startServer() {
 
   app.post('/api/generate-titles', async (req, res) => {
     try {
-      const { content, customRulesText } = req.body;
+      const { content, customRulesText, preferredModel } = req.body;
       const ai = getAiClient(req);
 
       const fullInstruction = customRulesText
         ? `${SYSTEM_INSTRUCTION_TITLE_GENERATOR}\n\n${customRulesText}`
         : SYSTEM_INSTRUCTION_TITLE_GENERATOR;
 
-      const response = await ai.models.generateContent({
-        model: GEMINI_MODEL_TEXT,
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: `Generate 5 SEO-optimized Mizzima Burmese news titles, primary keyword, and 3 hashtags for the following content:\n\n${String(content || '').substring(0, 12000)}`,
-              },
-            ],
-          },
-        ],
-        config: {
-          systemInstruction: fullInstruction,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              titles: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    angle: { type: Type.STRING },
-                    title: { type: Type.STRING },
-                    seoFocus: { type: Type.STRING },
+      const { response, modelInfo } = await generateContentWithAutoFailover(
+        ai,
+        {
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  text: `Generate 5 SEO-optimized Mizzima Burmese news titles, primary keyword, and 3 hashtags for the following content:\n\n${String(content || '').substring(0, 12000)}`,
+                },
+              ],
+            },
+          ],
+          config: {
+            systemInstruction: fullInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                titles: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      angle: { type: Type.STRING },
+                      title: { type: Type.STRING },
+                      seoFocus: { type: Type.STRING },
+                    },
+                    required: ['angle', 'title', 'seoFocus'],
                   },
-                  required: ['angle', 'title', 'seoFocus'],
+                },
+                primaryKeyword: { type: Type.STRING },
+                hashtags: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
                 },
               },
-              primaryKeyword: { type: Type.STRING },
-              hashtags: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
+              required: ['titles', 'primaryKeyword', 'hashtags'],
             },
-            required: ['titles', 'primaryKeyword', 'hashtags'],
           },
         },
-      });
+        { preferredModel }
+      );
 
       const parsed = JSON.parse((response.text || '{}').trim());
-      res.json({ titlesResult: parsed });
+      res.json({ titlesResult: parsed, modelInfo });
     } catch (error: any) {
       console.error('Error in /api/generate-titles:', error);
       res.status(500).json({ error: error.message });
@@ -208,56 +235,59 @@ async function startServer() {
 
   app.post('/api/generate-bulletins', async (req, res) => {
     try {
-      const { content, customRulesText } = req.body;
+      const { content, customRulesText, preferredModel } = req.body;
       const ai = getAiClient(req);
 
       const fullInstruction = customRulesText
         ? `${SYSTEM_INSTRUCTION_BULLETINS_GENERATOR}\n\n${customRulesText}`
         : SYSTEM_INSTRUCTION_BULLETINS_GENERATOR;
 
-      const response = await ai.models.generateContent({
-        model: GEMINI_MODEL_TEXT,
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: `Generate SEO-optimized Burmese news bulletins, a live broadcast ticker line, and 3 hashtags for the following content:\n\n${String(content || '').substring(0, 12000)}`,
-              },
-            ],
-          },
-        ],
-        config: {
-          systemInstruction: fullInstruction,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              bulletins: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    label: { type: Type.STRING },
-                    headline: { type: Type.STRING },
-                    summary: { type: Type.STRING },
+      const { response, modelInfo } = await generateContentWithAutoFailover(
+        ai,
+        {
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  text: `Generate SEO-optimized Burmese news bulletins, a live broadcast ticker line, and 3 hashtags for the following content:\n\n${String(content || '').substring(0, 12000)}`,
+                },
+              ],
+            },
+          ],
+          config: {
+            systemInstruction: fullInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                bulletins: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      label: { type: Type.STRING },
+                      headline: { type: Type.STRING },
+                      summary: { type: Type.STRING },
+                    },
+                    required: ['label', 'headline', 'summary'],
                   },
-                  required: ['label', 'headline', 'summary'],
+                },
+                tickerLine: { type: Type.STRING },
+                hashtags: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
                 },
               },
-              tickerLine: { type: Type.STRING },
-              hashtags: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
+              required: ['bulletins', 'tickerLine', 'hashtags'],
             },
-            required: ['bulletins', 'tickerLine', 'hashtags'],
           },
         },
-      });
+        { preferredModel }
+      );
 
       const parsed = JSON.parse((response.text || '{}').trim());
-      res.json({ bulletinsResult: parsed });
+      res.json({ bulletinsResult: parsed, modelInfo });
     } catch (error: any) {
       console.error('Error in /api/generate-bulletins:', error);
       res.status(500).json({ error: error.message });
@@ -266,19 +296,27 @@ async function startServer() {
 
   app.post('/api/categorize-news', async (req, res) => {
     try {
-      const { script } = req.body;
+      const { script, preferredModel } = req.body;
       const ai = getAiClient(req);
 
-      const response = await ai.models.generateContent({ 
-        model: GEMINI_MODEL_TEXT,
-        contents: [{ role: 'user', parts: [{ text: `Categorize this news script: ${script.substring(0, 5000)}` }] }],
-        config: {
-          systemInstruction: SYSTEM_INSTRUCTION_CATEGORIZER
-        }
-      });
+      const { response, modelInfo } = await generateContentWithAutoFailover(
+        ai,
+        {
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: `Categorize this news script: ${script.substring(0, 5000)}` }],
+            },
+          ],
+          config: {
+            systemInstruction: SYSTEM_INSTRUCTION_CATEGORIZER,
+          },
+        },
+        { preferredModel }
+      );
 
       const category = response.text?.trim() || 'သတင်းဖော်ပြချက် (General News)';
-      res.json({ category });
+      res.json({ category, modelInfo });
     } catch (error: any) {
       console.error('Error in /api/categorize-news:', error);
       res.status(500).json({ error: error.message });
@@ -369,7 +407,8 @@ async function startServer() {
         return res.json({ 
           status: 'error', 
           reason: 'Gemini API Key ရှာမတွေ့ပါ။', 
-          advice: 'Settings တွင် သင့်၏ ကိုယ်ပိုင် Google AI Studio API Key ကို ဦးစွာ ထည့်သွင်းသိမ်းဆည်းပေးပါ သို့မဟုတ် GEMINI_API_KEY စနစ်ကီးကို သတ်မှတ်ပေးပါ။' 
+          advice: 'Settings တွင် သင့်၏ ကိုယ်ပိုင် Google AI Studio API Key ကို ဦးစွာ ထည့်သွင်းသိမ်းဆည်းပေးပါ သို့မဟုတ် GEMINI_API_KEY စနစ်ကီးကို သတ်မှတ်ပေးပါ။',
+          models: getPoolHealthSnapshot(),
         });
       }
       
@@ -381,18 +420,24 @@ async function startServer() {
           }
         }
       });
-      const testResponse = await ai.models.generateContent({
-        model: GEMINI_MODEL_TEXT,
-        contents: [{ role: 'user', parts: [{ text: 'Reply with OK' }] }],
-        config: {
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW }
-        }
-      });
+      const preferredModel = typeof req.body?.preferredModel === 'string' ? req.body.preferredModel : undefined;
+      const { response: testResponse, modelInfo } = await generateContentWithAutoFailover(
+        ai,
+        {
+          contents: [{ role: 'user', parts: [{ text: 'Reply with OK' }] }],
+          config: {
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          },
+        },
+        { preferredModel }
+      );
       
       if (testResponse.text) {
         return res.json({ 
           status: 'success', 
-          message: 'Gemini API is fully operational.' 
+          message: `Gemini API is operational (${modelInfo.modelLabel}${modelInfo.switched ? ' via Auto-Failover' : ''}).`,
+          modelInfo,
+          models: getPoolHealthSnapshot(),
         });
       } else {
         throw new Error('Empty response from model.');
@@ -411,7 +456,8 @@ async function startServer() {
         status: 'error', 
         reason, 
         advice, 
-        errorMessage: error.message 
+        errorMessage: error.message,
+        models: getPoolHealthSnapshot(),
       });
     }
   });

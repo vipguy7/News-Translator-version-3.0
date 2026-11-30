@@ -6,12 +6,12 @@ import {
   Lightbulb,
   Heading,
   ListChecks,
-  Copy,
-  Check,
-  Radio,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import {
   GroundingChunk,
+  ModelFailoverInfo,
   NewsBulletinsGeneratorResult,
   NewsTitleGeneratorResult,
   SEOData,
@@ -20,6 +20,8 @@ import { UI_STRINGS_MY } from '../constants';
 import ScriptDisplay from './ScriptDisplay';
 import LoadingSpinner from './LoadingSpinner';
 import ProofreadDiffView from './ProofreadDiffView';
+import CopyButton from './CopyButton';
+import { IosSpinner, IosBroadcastIndicator } from './IosSpinner';
 
 interface OutputSectionProps {
   isLoading: boolean;
@@ -35,6 +37,7 @@ interface OutputSectionProps {
   bulletinsResult: NewsBulletinsGeneratorResult | null;
   category: string | null;
   wasServedFromCache: boolean;
+  modelInfo?: ModelFailoverInfo | null;
   proofreadScriptContent: string | null;
   extractedKeywords: string[] | null;
   onDownloadFile: (content: string | null, baseFileName: string, ext: 'txt') => void;
@@ -44,6 +47,7 @@ interface OutputSectionProps {
   onGenerateBulletinsFromScript: () => void;
   onOpenProofreadTips: () => void;
   onOpenSeoTips: () => void;
+  onNotify?: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
 
 const OutputSection: React.FC<OutputSectionProps> = ({
@@ -60,6 +64,7 @@ const OutputSection: React.FC<OutputSectionProps> = ({
   bulletinsResult,
   category,
   wasServedFromCache,
+  modelInfo,
   proofreadScriptContent,
   extractedKeywords,
   onDownloadFile,
@@ -69,41 +74,31 @@ const OutputSection: React.FC<OutputSectionProps> = ({
   onGenerateBulletinsFromScript,
   onOpenProofreadTips,
   onOpenSeoTips,
+  onNotify,
 }) => {
-  const [copiedTitleIdx, setCopiedTitleIdx] = useState<number | null>(null);
-  const [copiedAllTitles, setCopiedAllTitles] = useState(false);
-  const [copiedBulletins, setCopiedBulletins] = useState(false);
+  const [showTips, setShowTips] = useState(false);
 
-  const handleCopySingleTitle = (idx: number, title: string) => {
-    navigator.clipboard.writeText(title);
-    setCopiedTitleIdx(idx);
-    setTimeout(() => setCopiedTitleIdx((prev) => (prev === idx ? null : prev)), 1800);
-  };
-
-  const handleCopyAllTitles = () => {
-    if (!titlesResult) return;
+  const buildAllTitlesText = (): string => {
+    if (!titlesResult) return '';
     const tags = titlesResult.hashtags
       .slice(0, 3)
       .map((t) => `#${t.replace(/^#/, '')}`)
       .join(' ');
-    const text = [
+    return [
       ...titlesResult.titles.map((t, i) => `${i + 1}. [${t.angle}] ${t.title}`),
       '',
       `Primary Keyword: ${titlesResult.primaryKeyword}`,
       tags,
     ].join('\n');
-    navigator.clipboard.writeText(text);
-    setCopiedAllTitles(true);
-    setTimeout(() => setCopiedAllTitles(false), 2000);
   };
 
-  const handleCopyBulletins = () => {
-    if (!bulletinsResult) return;
+  const buildAllBulletinsText = (): string => {
+    if (!bulletinsResult) return '';
     const tags = bulletinsResult.hashtags
       .slice(0, 3)
       .map((t) => `#${t.replace(/^#/, '')}`)
       .join(' ');
-    const text = [
+    return [
       `LIVE TICKER: ${bulletinsResult.tickerLine}`,
       '',
       ...bulletinsResult.bulletins.map(
@@ -112,10 +107,11 @@ const OutputSection: React.FC<OutputSectionProps> = ({
       '',
       tags,
     ].join('\n');
-    navigator.clipboard.writeText(text);
-    setCopiedBulletins(true);
-    setTimeout(() => setCopiedBulletins(false), 2000);
   };
+
+  const formattedKeywords = extractedKeywords
+    ? extractedKeywords.map((k) => `#${k.replace(/^#/, '')}`).join(' ')
+    : '';
 
   return (
     <section aria-label="Generated Output" className="w-full space-y-6">
@@ -125,16 +121,26 @@ const OutputSection: React.FC<OutputSectionProps> = ({
         <>
           {intermediateTranslation && (
             <div className="p-5 sm:p-6 bg-white border border-stone-200 rounded-2xl shadow-xs space-y-3">
-              <h2 className="font-serif text-lg font-bold text-stone-900 pb-3 border-b border-stone-200">
-                {UI_STRINGS_MY.INTERMEDIATE_TRANSLATION_HEADING}
-              </h2>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-200">
+                <h2 className="font-serif text-lg font-bold text-stone-900">
+                  {UI_STRINGS_MY.INTERMEDIATE_TRANSLATION_HEADING}
+                </h2>
+                <CopyButton
+                  textToCopy={intermediateTranslation}
+                  label="ဘာသာပြန် ကူးယူရန်"
+                  copiedLabel="ဘာသာပြန် ကူးယူပြီး"
+                  toastMessage="Type-1 တိုက်ရိုက်ဘာသာပြန်စာသားကို Clipboard သို့ ကူးယူပြီးပါပြီ။"
+                  onNotify={onNotify}
+                  variant="subtle"
+                />
+              </div>
               <div className="myanmar-prose text-[15px] text-stone-800 whitespace-pre-wrap max-w-prose">
                 {intermediateTranslation}
               </div>
             </div>
           )}
 
-          {/* Main Script / News Post Display */}
+          {/* Main Script / News Post Body Display */}
           <div className="bg-white rounded-2xl border border-stone-200 p-5 sm:p-8 shadow-xs">
             {generatedScript ? (
               <ScriptDisplay
@@ -143,6 +149,8 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                 seoData={seoData}
                 category={category}
                 wasServedFromCache={wasServedFromCache}
+                modelInfo={modelInfo}
+                onNotify={onNotify}
               />
             ) : (
               <div className="py-12 text-center text-stone-500 font-sans text-sm leading-relaxed max-w-md mx-auto">
@@ -181,31 +189,21 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                   )}
                 </div>
 
-                {titlesResult && (
-                  <button
-                    type="button"
-                    onClick={handleCopyAllTitles}
-                    className="min-h-[38px] px-3.5 py-1.5 bg-stone-900 hover:bg-stone-800 text-white rounded-xl text-xs font-sans font-semibold inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
-                  >
-                    {copiedAllTitles ? (
-                      <>
-                        <Check className="w-3.5 h-3.5" />
-                        <span>ခေါင်းစဉ်အားလုံး ကူးယူပြီး</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>ခေါင်းစဉ်အားလုံး ကူးယူရန်</span>
-                      </>
-                    )}
-                  </button>
+                {titlesResult && !isGeneratingTitles && (
+                  <CopyButton
+                    textToCopy={buildAllTitlesText()}
+                    label="ခေါင်းစဉ်အားလုံး ကူးယူရန်"
+                    copiedLabel="ခေါင်းစဉ်အားလုံး ကူးယူပြီး"
+                    toastMessage="SEO ခေါင်းစဉ် ၅ မျိုးလုံးကို Clipboard သို့ ကူးယူပြီးပါပြီ။"
+                    onNotify={onNotify}
+                    variant="primary"
+                    className="self-start sm:self-auto"
+                  />
                 )}
               </div>
 
               {isGeneratingTitles ? (
-                <p className="text-sm text-stone-600 font-sans py-4">
-                  SEO ခေါင်းစဉ် ၅ မျိုးကို မဇ္ဈိမစံနှုန်းဖြင့် ဖန်တီးနေပါသည်...
-                </p>
+                <LoadingSpinner mode="titles" />
               ) : (
                 <div className="divide-y divide-stone-200 border border-stone-200 rounded-xl overflow-hidden">
                   {titlesResult?.titles.map((item, idx) => (
@@ -229,23 +227,15 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                         </p>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => handleCopySingleTitle(idx, item.title)}
-                        className="min-h-[36px] px-3 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-lg text-xs font-sans font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 self-start sm:self-center"
-                      >
-                        {copiedTitleIdx === idx ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-emerald-700" />
-                            <span>ကူးယူပြီး</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5" />
-                            <span>Copy</span>
-                          </>
-                        )}
-                      </button>
+                      <CopyButton
+                        textToCopy={item.title}
+                        label="Copy"
+                        copiedLabel="ကူးယူပြီး"
+                        toastMessage={`ခေါင်းစဉ် (0${idx + 1}) ကို Clipboard သို့ ကူးယူပြီးပါပြီ။`}
+                        onNotify={onNotify}
+                        variant="subtle"
+                        className="self-start sm:self-center"
+                      />
                     </div>
                   ))}
                 </div>
@@ -272,41 +262,44 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                   )}
                 </div>
 
-                {bulletinsResult && (
-                  <button
-                    type="button"
-                    onClick={handleCopyBulletins}
-                    className="min-h-[38px] px-3.5 py-1.5 bg-stone-900 hover:bg-stone-800 text-white rounded-xl text-xs font-sans font-semibold inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
-                  >
-                    {copiedBulletins ? (
-                      <>
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Bulletins ကူးယူပြီး</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Bulletins အားလုံး ကူးယူရန်</span>
-                      </>
-                    )}
-                  </button>
+                {bulletinsResult && !isGeneratingBulletins && (
+                  <CopyButton
+                    textToCopy={buildAllBulletinsText()}
+                    label="Bulletins အားလုံး ကူးယူရန်"
+                    copiedLabel="Bulletins ကူးယူပြီး"
+                    toastMessage="SEO News Bulletins အားလုံးကို Clipboard သို့ ကူးယူပြီးပါပြီ။"
+                    onNotify={onNotify}
+                    variant="primary"
+                    className="self-start sm:self-auto"
+                  />
                 )}
               </div>
 
               {isGeneratingBulletins ? (
-                <p className="text-sm text-stone-600 font-sans py-4">
-                  SEO သတင်းအနှစ်ချုပ် Bulletins များကို ဖန်တီးနေပါသည်...
-                </p>
+                <LoadingSpinner mode="bulletins" />
               ) : (
                 bulletinsResult && (
                   <div className="space-y-4">
                     {bulletinsResult.tickerLine && (
-                      <div className="p-3.5 bg-stone-50 border border-stone-200 rounded-xl flex items-start gap-2.5">
-                        <Radio className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
-                        <div className="space-y-0.5 text-xs sm:text-sm font-sans">
-                          <span className="font-bold text-stone-900">Broadcast Ticker: </span>
-                          <span className="text-stone-800">{bulletinsResult.tickerLine}</span>
+                      <div className="p-3.5 bg-stone-50 border border-stone-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span className="mt-0.5">
+                            <IosBroadcastIndicator active />
+                          </span>
+                          <div className="space-y-0.5 text-xs sm:text-sm font-sans min-w-0">
+                            <span className="font-bold text-stone-900">Broadcast Ticker: </span>
+                            <span className="text-stone-800">{bulletinsResult.tickerLine}</span>
+                          </div>
                         </div>
+                        <CopyButton
+                          textToCopy={bulletinsResult.tickerLine}
+                          label="Ticker Copy"
+                          copiedLabel="ကူးယူပြီး"
+                          toastMessage="Broadcast Ticker စာသားကို Clipboard သို့ ကူးယူပြီးပါပြီ။"
+                          onNotify={onNotify}
+                          variant="inline"
+                          className="self-start sm:self-center"
+                        />
                       </div>
                     )}
 
@@ -314,17 +307,29 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                       {bulletinsResult.bulletins.map((item, idx) => (
                         <div
                           key={idx}
-                          className="p-4 bg-stone-50/70 border border-stone-200 rounded-xl space-y-1.5"
+                          className="p-4 bg-stone-50/70 border border-stone-200 rounded-xl space-y-2 flex flex-col justify-between"
                         >
-                          <p className="text-xs font-sans font-bold text-blue-800">
-                            0{idx + 1}. {item.label}
-                          </p>
-                          <h3 className="font-serif text-sm font-bold text-stone-950 leading-snug">
-                            {item.headline}
-                          </h3>
-                          <p className="myanmar-prose text-xs sm:text-sm text-stone-700 leading-relaxed">
-                            {item.summary}
-                          </p>
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-sans font-bold text-blue-800">
+                                0{idx + 1}. {item.label}
+                              </p>
+                              <CopyButton
+                                textToCopy={`${item.headline}\n${item.summary}`}
+                                label="Copy"
+                                copiedLabel="ကူးယူပြီး"
+                                toastMessage={`Bulletin (0${idx + 1}) ကို Clipboard သို့ ကူးယူပြီးပါပြီ။`}
+                                onNotify={onNotify}
+                                variant="inline"
+                              />
+                            </div>
+                            <h3 className="font-serif text-sm font-bold text-stone-950 leading-snug">
+                              {item.headline}
+                            </h3>
+                            <p className="myanmar-prose text-xs sm:text-sm text-stone-700 leading-relaxed">
+                              {item.summary}
+                            </p>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -341,7 +346,7 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => onDownloadFile(generatedScript, 'myanmar_news_script', 'txt')}
-                  className="min-h-[48px] bg-white hover:bg-stone-50 text-stone-800 font-semibold py-3 px-4 rounded-xl border border-stone-300 shadow-xs transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
+                  className="ios-pressable min-h-[48px] bg-white hover:bg-stone-50 text-stone-800 font-semibold py-3 px-4 rounded-xl border border-stone-300 shadow-xs transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
                 >
                   <Download className="w-4 h-4 text-stone-600 shrink-0" />
                   <span>Text ဖိုင် (.txt) သိမ်းရန်</span>
@@ -351,9 +356,13 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                   type="button"
                   onClick={onGenerateTitlesFromScript}
                   disabled={isGeneratingTitles || isLoading}
-                  className="min-h-[48px] bg-white hover:bg-stone-50 disabled:opacity-50 text-stone-800 font-semibold py-3 px-4 rounded-xl border border-stone-300 shadow-xs transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
+                  className="ios-pressable min-h-[48px] bg-white hover:bg-stone-50 disabled:opacity-50 text-stone-800 font-semibold py-3 px-4 rounded-xl border border-stone-300 shadow-xs transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
                 >
-                  <Heading className="w-4 h-4 text-blue-700 shrink-0" />
+                  {isGeneratingTitles ? (
+                    <IosSpinner size={16} className="text-blue-700" label="Generating titles" />
+                  ) : (
+                    <Heading className="w-4 h-4 text-blue-700 shrink-0" />
+                  )}
                   <span>{isGeneratingTitles ? 'ထုတ်နေသည်...' : 'SEO ခေါင်းစဉ်များ ထုတ်ရန်'}</span>
                 </button>
 
@@ -361,9 +370,13 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                   type="button"
                   onClick={onGenerateBulletinsFromScript}
                   disabled={isGeneratingBulletins || isLoading}
-                  className="min-h-[48px] bg-white hover:bg-stone-50 disabled:opacity-50 text-stone-800 font-semibold py-3 px-4 rounded-xl border border-stone-300 shadow-xs transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
+                  className="ios-pressable min-h-[48px] bg-white hover:bg-stone-50 disabled:opacity-50 text-stone-800 font-semibold py-3 px-4 rounded-xl border border-stone-300 shadow-xs transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
                 >
-                  <ListChecks className="w-4 h-4 text-emerald-700 shrink-0" />
+                  {isGeneratingBulletins ? (
+                    <IosSpinner size={16} className="text-emerald-700" label="Generating bulletins" />
+                  ) : (
+                    <ListChecks className="w-4 h-4 text-emerald-700 shrink-0" />
+                  )}
                   <span>{isGeneratingBulletins ? 'ထုတ်နေသည်...' : 'SEO Bulletins ထုတ်ရန်'}</span>
                 </button>
 
@@ -371,24 +384,55 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                   type="button"
                   onClick={onProofreadScript}
                   disabled={isProofreading || isLoading}
-                  className="min-h-[48px] bg-blue-600 hover:bg-blue-700 disabled:bg-stone-200 disabled:text-stone-400 text-white font-semibold py-3 px-4 rounded-xl shadow-xs transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
+                  className="ios-pressable min-h-[48px] bg-blue-600 hover:bg-blue-700 disabled:bg-stone-200 disabled:text-stone-400 text-white font-semibold py-3 px-4 rounded-xl shadow-xs transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
                 >
-                  <CheckCheck className="w-4 h-4 shrink-0" />
+                  {isProofreading ? (
+                    <IosSpinner size={16} className="text-white" label="Proofreading" />
+                  ) : (
+                    <CheckCheck className="w-4 h-4 shrink-0" />
+                  )}
                   <span>
                     {isProofreading ? 'စစ်ဆေးနေသည်...' : UI_STRINGS_MY.PROOFREAD_BUTTON_TEXT}
                   </span>
                 </button>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex flex-col items-end gap-2">
                 <button
                   type="button"
-                  onClick={onOpenProofreadTips}
-                  className="text-xs text-blue-700 hover:text-blue-800 hover:underline font-sans font-medium cursor-pointer inline-flex items-center gap-1 py-1"
+                  onClick={() => setShowTips((prev) => !prev)}
+                  aria-expanded={showTips}
+                  className="text-xs text-stone-600 hover:text-stone-900 font-sans font-medium cursor-pointer inline-flex items-center gap-1 py-1"
                 >
                   <Lightbulb className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span>AI သတ်ပုံစစ်ဆေးရေးစနစ်အကြောင်း ဖတ်ရန်</span>
+                  <span>စနစ်အသုံးပြုပုံ Tips</span>
+                  {showTips ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
                 </button>
+
+                {showTips && (
+                  <div className="w-full p-3 bg-stone-50 border border-stone-200 rounded-xl flex flex-wrap items-center justify-end gap-3 animate-fade-in">
+                    <button
+                      type="button"
+                      onClick={onOpenProofreadTips}
+                      className="text-xs text-blue-700 hover:text-blue-800 hover:underline font-sans font-medium cursor-pointer inline-flex items-center gap-1 py-1"
+                    >
+                      <Lightbulb className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                      <span>AI သတ်ပုံစစ်ဆေးရေးစနစ်အကြောင်း ဖတ်ရန်</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onOpenSeoTips}
+                      className="text-xs text-blue-700 hover:text-blue-800 hover:underline font-sans font-semibold cursor-pointer inline-flex items-center gap-1 py-1"
+                    >
+                      <Lightbulb className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                      <span>SEO နှင့် Keyword စနစ် အသုံးပြုပုံ</span>
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
@@ -397,25 +441,31 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                     <Tags className="w-4 h-4 text-blue-700 shrink-0" />
                     <span>သတင်း၏ အဓိက Keyword များ</span>
                   </h2>
-                  <button
-                    type="button"
-                    onClick={onOpenSeoTips}
-                    className="self-start sm:self-auto text-xs text-blue-700 hover:text-blue-800 hover:underline font-sans font-semibold cursor-pointer inline-flex items-center gap-1 py-1"
-                  >
-                    <Lightbulb className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    <span>SEO နှင့် Keyword စနစ် အသုံးပြုပုံ</span>
-                  </button>
                 </div>
 
-                <div>
+                <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
                     onClick={onExtractKeywords}
                     disabled={isLoading || isProofreading || isExtractingKeywords}
-                    className="w-full sm:w-auto min-h-[42px] bg-stone-100 hover:bg-stone-200 disabled:opacity-50 text-stone-800 text-xs font-semibold py-2 px-5 rounded-xl border border-stone-200 font-sans cursor-pointer transition-colors"
+                    className="ios-pressable w-full sm:w-auto min-h-[42px] bg-stone-100 hover:bg-stone-200 disabled:opacity-50 text-stone-800 text-xs font-semibold py-2 px-5 rounded-xl border border-stone-200 font-sans cursor-pointer transition-colors inline-flex items-center justify-center gap-2"
                   >
-                    {isExtractingKeywords ? 'ထုတ်ယူနေပါသည်...' : 'Keyword ထုတ်ယူမည်'}
+                    {isExtractingKeywords && (
+                      <IosSpinner size={14} className="text-stone-700" label="Extracting keywords" />
+                    )}
+                    <span>{isExtractingKeywords ? 'ထုတ်ယူနေပါသည်...' : 'Keyword ထုတ်ယူမည်'}</span>
                   </button>
+
+                  {extractedKeywords && extractedKeywords.length > 0 && !isExtractingKeywords && (
+                    <CopyButton
+                      textToCopy={formattedKeywords}
+                      label="Keywords ကူးယူရန်"
+                      copiedLabel="Keywords ကူးယူပြီး"
+                      toastMessage="Keywords များကို Clipboard သို့ ကူးယူပြီးပါပြီ။"
+                      onNotify={onNotify}
+                      variant="inline"
+                    />
+                  )}
                 </div>
 
                 {isExtractingKeywords && <LoadingSpinner mode="keywords" />}
@@ -454,13 +504,22 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                 originalScript={generatedScript}
                 proofreadScript={proofreadScriptContent}
               />
-              <div className="flex justify-center pt-2">
+              <div className="flex flex-wrap justify-center gap-3 pt-2">
+                <CopyButton
+                  textToCopy={proofreadScriptContent}
+                  label="ပြင်ဆင်ပြီးစာသား ကူးယူရန်"
+                  copiedLabel="ကူးယူပြီး"
+                  toastMessage="ပြင်ဆင်ပြီးစာသားကို Clipboard သို့ ကူးယူပြီးပါပြီ။"
+                  onNotify={onNotify}
+                  variant="subtle"
+                  className="min-h-[48px] px-6 py-3 text-sm"
+                />
                 <button
                   type="button"
                   onClick={() =>
                     onDownloadFile(proofreadScriptContent, 'proofread_myanmar_news_script', 'txt')
                   }
-                  className="min-h-[48px] bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-3 px-8 rounded-xl shadow-xs font-sans text-sm cursor-pointer transition-colors inline-flex items-center gap-2"
+                  className="ios-pressable min-h-[48px] bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-3 px-8 rounded-xl shadow-xs font-sans text-sm cursor-pointer transition-colors inline-flex items-center gap-2"
                 >
                   <Download className="w-4 h-4 shrink-0" />
                   <span>ပြင်ဆင်ပြီးစာသား သိမ်းဆည်းရန်</span>

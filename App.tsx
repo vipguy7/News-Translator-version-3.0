@@ -45,6 +45,8 @@ const App: React.FC = () => {
     currentUser: authProfile.currentUser,
     isSelectedEditor: authProfile.isSelectedEditor,
     isManagingEditor: authProfile.isManagingEditor,
+    hasGoogleSheetsToken: authProfile.hasGoogleSheetsToken,
+    onRefreshTokenStatus: authProfile.refreshTokenStatus,
     notify,
   });
 
@@ -130,16 +132,13 @@ const App: React.FC = () => {
       />
 
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-        <header className="space-y-2 border-b border-stone-200 pb-5">
+        <header className="space-y-1 border-b border-stone-200 pb-4">
           <p className="text-xs font-sans font-semibold uppercase tracking-wider text-blue-700">
             Mizzima Editorial Newsroom Suite
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold text-stone-950 font-serif tracking-tight">
             {UI_STRINGS_MY.APP_TITLE}
           </h1>
-          <p className="text-sm text-stone-600 font-sans leading-relaxed max-w-3xl">
-            မဇ္ဈိမသတင်းခန်း စံနှုန်းများနှင့်အညီ News Post၊ Video Voice-Over Script၊ Type-1/2/3 ဘာသာပြန်နှင့် SEO ခေါင်းစဉ်/Bulletins များ ထုတ်လုပ်ရာ လုပ်ငန်းခွင်
-          </p>
         </header>
 
         {authProfile.needsEditorEmailVerification && (
@@ -148,7 +147,7 @@ const App: React.FC = () => {
               <ShieldAlert className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
               <div className="space-y-0.5 text-xs sm:text-sm font-sans text-amber-950">
                 <p className="font-semibold">
-                  Managing Editor ဝေါဟာရ Excel စာရင်း ဖွင့်လှစ်ရန် အီးမေးလ်အတည်ပြုမှု (Email Verification) လိုအပ်ပါသည်။
+                  Managing Editor ဝေါဟာရ Google Sheets စာရင်း ဖွင့်လှစ်ရန် အီးမေးလ်အတည်ပြုမှု (Email Verification) လိုအပ်ပါသည်။
                 </p>
                 <p className="text-amber-800">
                   Google Login ဖြင့် ဝင်ရောက်ပါက တိုက်ရိုက်အသုံးပြုနိုင်ပြီး အီးမေးလ်/စကားဝှက်ဖြင့် ဝင်ရောက်ထားပါက အတည်ပြုလင့်ခ် ပေးပို့၍ အတည်ပြုပါ။
@@ -178,6 +177,22 @@ const App: React.FC = () => {
               isSavingSheet={glossary.isSavingSheet}
               isManagingEditor={authProfile.isManagingEditor}
               authorizedEditors={glossary.authorizedEditors}
+              hasGoogleSheetsToken={authProfile.hasGoogleSheetsToken}
+              isConnectingGoogleSheets={authProfile.isConnectingGoogleSheets}
+              driveSheets={glossary.driveSheets}
+              isLoadingDriveSheets={glossary.isLoadingDriveSheets}
+              isSyncingGoogleSheet={glossary.isSyncingGoogleSheet}
+              activeSpreadsheetId={glossary.activeSpreadsheetId}
+              activeSpreadsheetTitle={glossary.activeSpreadsheetTitle}
+              availableSheetTabs={glossary.availableSheetTabs}
+              selectedSheetTab={glossary.selectedSheetTab}
+              onSelectSheetTab={glossary.setSelectedSheetTab}
+              onConnectGoogleSheets={authProfile.connectGoogleSheets}
+              onRefreshDriveSheets={glossary.refreshDriveSheets}
+              onSelectGoogleSheet={glossary.selectGoogleSheet}
+              onCreateNewGoogleSheet={glossary.createNewGoogleSheet}
+              onPullFromGoogleSheet={glossary.pullFromGoogleSheet}
+              onPushToGoogleSheet={glossary.pushToGoogleSheet}
               onAddEntry={glossary.addEntry}
               onUpdateEntry={glossary.updateEntry}
               onDeleteEntry={glossary.deleteEntry}
@@ -206,6 +221,10 @@ const App: React.FC = () => {
                 onContentStyleChange={newsGen.handleContentStyleChange}
                 selectedOutputLength={newsGen.selectedOutputLength}
                 onOutputLengthChange={newsGen.handleOutputLengthChange}
+                preferredModel={newsGen.preferredModel}
+                onPreferredModelChange={newsGen.handlePreferredModelChange}
+                modelPoolHealth={newsGen.modelPoolHealth}
+                onRefreshModelPool={newsGen.refreshModelPoolHealth}
                 urlInput={newsGen.urlInput}
                 onUrlChange={newsGen.handleUrlChange}
                 copiedTextInput={newsGen.copiedTextInput}
@@ -249,6 +268,7 @@ const App: React.FC = () => {
                 bulletinsResult={newsGen.bulletinsResult}
                 category={newsGen.category}
                 wasServedFromCache={newsGen.wasServedFromCache}
+                modelInfo={newsGen.lastModelInfo}
                 proofreadScriptContent={newsGen.proofreadScriptContent}
                 extractedKeywords={newsGen.extractedKeywords}
                 onDownloadFile={newsGen.downloadFile}
@@ -258,6 +278,7 @@ const App: React.FC = () => {
                 onGenerateBulletinsFromScript={() => newsGen.handleGenerateBulletins(true)}
                 onOpenProofreadTips={() => handleOpenTips('proofreader')}
                 onOpenSeoTips={() => handleOpenTips('seo')}
+                onNotify={notify}
               />
             </motion.div>
           </>

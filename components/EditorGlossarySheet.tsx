@@ -14,6 +14,11 @@ import {
   ShieldCheck,
   X,
   Link as LinkIcon,
+  RefreshCw,
+  CloudDownload,
+  CloudUpload,
+  FilePlus2,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   AuthorizedEditorRecord,
@@ -22,6 +27,7 @@ import {
   GlossaryCategory,
 } from '../types';
 import { MANAGING_EDITOR_EMAIL } from '../constants';
+import { GoogleSheetSummary } from '../services/googleSheetsService';
 
 interface EditorGlossarySheetProps {
   sheet: EditorialGlossarySheet;
@@ -29,6 +35,22 @@ interface EditorGlossarySheetProps {
   isSavingSheet: boolean;
   isManagingEditor: boolean;
   authorizedEditors: AuthorizedEditorRecord[];
+  hasGoogleSheetsToken: boolean;
+  isConnectingGoogleSheets: boolean;
+  driveSheets: GoogleSheetSummary[];
+  isLoadingDriveSheets: boolean;
+  isSyncingGoogleSheet: boolean;
+  activeSpreadsheetId: string;
+  activeSpreadsheetTitle: string;
+  availableSheetTabs: string[];
+  selectedSheetTab: string;
+  onSelectSheetTab: (tab: string) => void;
+  onConnectGoogleSheets: () => Promise<boolean>;
+  onRefreshDriveSheets: () => Promise<void>;
+  onSelectGoogleSheet: (urlOrId: string) => Promise<boolean>;
+  onCreateNewGoogleSheet: (title?: string) => Promise<boolean>;
+  onPullFromGoogleSheet: () => Promise<void>;
+  onPushToGoogleSheet: () => Promise<boolean>;
   onAddEntry: (draft: {
     burmeseTerm: string;
     preferredUsage: string;
@@ -59,6 +81,22 @@ const EditorGlossarySheet: React.FC<EditorGlossarySheetProps> = ({
   isSavingSheet,
   isManagingEditor,
   authorizedEditors,
+  hasGoogleSheetsToken,
+  isConnectingGoogleSheets,
+  driveSheets,
+  isLoadingDriveSheets,
+  isSyncingGoogleSheet,
+  activeSpreadsheetId,
+  activeSpreadsheetTitle,
+  availableSheetTabs,
+  selectedSheetTab,
+  onSelectSheetTab,
+  onConnectGoogleSheets,
+  onRefreshDriveSheets,
+  onSelectGoogleSheet,
+  onCreateNewGoogleSheet,
+  onPullFromGoogleSheet,
+  onPushToGoogleSheet,
   onAddEntry,
   onUpdateEntry,
   onDeleteEntry,
@@ -84,6 +122,9 @@ const EditorGlossarySheet: React.FC<EditorGlossarySheetProps> = ({
   const [isEditingLink, setIsEditingLink] = useState(false);
   const [linkUrlDraft, setLinkUrlDraft] = useState(sheet.linkedExcelUrl || '');
   const [linkNameDraft, setLinkNameDraft] = useState(sheet.linkedExcelName || '');
+
+  const [manualSheetUrlInput, setManualSheetUrlInput] = useState('');
+  const [confirmPushModalOpen, setConfirmPushModalOpen] = useState(false);
 
   const [copiedTsv, setCopiedTsv] = useState(false);
 
@@ -183,8 +224,18 @@ const EditorGlossarySheet: React.FC<EditorGlossarySheetProps> = ({
     }
   };
 
+  const handleConfirmPushToGoogleSheet = async () => {
+    const ok = await onPushToGoogleSheet();
+    if (ok) {
+      setConfirmPushModalOpen(false);
+    }
+  };
+
   return (
-    <section aria-label="Mizzima Managing Editor Burmese Glossary Sheet" className="w-full space-y-6">
+    <section
+      aria-label="Mizzima Managing Editor Burmese Glossary Sheet"
+      className="w-full space-y-6"
+    >
       {/* Main Sheet Card */}
       <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-xs space-y-6">
         {/* Header + Workbook Actions */}
@@ -196,7 +247,7 @@ const EditorGlossarySheet: React.FC<EditorGlossarySheetProps> = ({
             </div>
             <h2 className="text-xl sm:text-2xl font-bold font-serif text-stone-950 flex items-center gap-2.5">
               <FileSpreadsheet className="w-6 h-6 text-emerald-700 shrink-0" />
-              <span>မဇ္ဈိမ Managing Editor မြန်မာဝေါဟာရ Excel စာရင်း</span>
+              <span>မဇ္ဈိမ Managing Editor မြန်မာဝေါဟာရ Google Sheets &amp; Excel စာရင်း</span>
             </h2>
             <p className="text-xs sm:text-sm text-stone-600 font-sans">
               စုစုပေါင်း <strong className="tabular-nums text-stone-900">{sheet.entries.length}</strong> ခု ·{' '}
@@ -233,26 +284,210 @@ const EditorGlossarySheet: React.FC<EditorGlossarySheetProps> = ({
               {copiedTsv ? (
                 <>
                   <Check className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span>Excel အတွက် ကူးယူပြီး</span>
+                  <span>Sheet အတွက် ကူးယူပြီး</span>
                 </>
               ) : (
                 <>
                   <Copy className="w-4 h-4 shrink-0" />
-                  <span>Copy Table for Excel</span>
+                  <span>Copy Table</span>
                 </>
               )}
             </button>
           </div>
         </div>
 
-        {/* Linked External Excel Workbook Bar */}
+        {/* Live Google Sheets Integration Panel */}
+        <div className="bg-emerald-50/40 border border-emerald-200 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <h3 className="text-sm font-bold font-serif text-stone-950 flex items-center gap-2">
+                <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0" />
+                <span>Google Sheets Live Sync (Drive &amp; Spreadsheets)</span>
+              </h3>
+              <p className="text-xs text-stone-600 font-sans">
+                {hasGoogleSheetsToken
+                  ? 'Google Drive ရှိ Google Sheet ကို ရွေးချယ်၍ ဝေါဟာရများ တိုက်ရိုက် Import / Sync ပြုလုပ်နိုင်ပါသည်။'
+                  : 'Google Sheets နှင့် Google Drive ဖိုင်များကို ဖတ်ရှု/ရေးသွင်းနိုင်ရန် သင်၏ Google အကောင့်ဖြင့် ခွင့်ပြုချက် ချိတ်ဆက်ပါ။'}
+              </p>
+            </div>
+
+            {!hasGoogleSheetsToken ? (
+              <button
+                type="button"
+                onClick={onConnectGoogleSheets}
+                disabled={isConnectingGoogleSheets}
+                className="min-h-[42px] px-4 py-2 bg-white hover:bg-stone-50 border border-stone-300 rounded-xl text-xs sm:text-sm font-sans font-semibold text-stone-800 inline-flex items-center gap-2.5 cursor-pointer shadow-xs shrink-0 self-start sm:self-auto"
+              >
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 48 48" aria-hidden="true">
+                  <path
+                    fill="#EA4335"
+                    d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+                  />
+                  <path
+                    fill="#4285F4"
+                    d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+                  />
+                </svg>
+                <span>
+                  {isConnectingGoogleSheets ? 'ချိတ်ဆက်နေပါသည်...' : 'Sign in / Connect Google Sheets'}
+                </span>
+              </button>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={onRefreshDriveSheets}
+                  disabled={isLoadingDriveSheets || isSyncingGoogleSheet}
+                  className="min-h-[38px] px-3 py-1.5 bg-white hover:bg-stone-100 border border-stone-300 rounded-xl text-xs font-sans font-semibold text-stone-800 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isLoadingDriveSheets ? 'animate-spin' : ''}`} />
+                  <span>စာရင်းပြန်စစ်မည်</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onCreateNewGoogleSheet()}
+                  disabled={isSyncingGoogleSheet}
+                  className="min-h-[38px] px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 disabled:bg-stone-300 text-white rounded-xl text-xs font-sans font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <FilePlus2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Google Sheet အသစ်ဖန်တီးမည်</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {hasGoogleSheetsToken && (
+            <div className="space-y-3 pt-3 border-t border-emerald-200/80">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                {/* Pick from Drive spreadsheets */}
+                <div className="lg:col-span-5 space-y-1">
+                  <label className="block text-xs font-semibold text-stone-700 font-sans">
+                    Google Drive မှ Sheet ရွေးချယ်ရန်
+                  </label>
+                  <select
+                    value={activeSpreadsheetId}
+                    onChange={(e) => {
+                      if (e.target.value) onSelectGoogleSheet(e.target.value);
+                    }}
+                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-stone-300 rounded-xl text-xs font-sans text-stone-900 focus:outline-none focus:border-blue-600"
+                  >
+                    <option value="">-- Google Sheet ရွေးချယ်ပါ ({driveSheets.length}) --</option>
+                    {driveSheets.map((file) => (
+                      <option key={file.id} value={file.id}>
+                        {file.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Paste URL/ID */}
+                <div className="lg:col-span-4 space-y-1">
+                  <label className="block text-xs font-semibold text-stone-700 font-sans">
+                    သို့မဟုတ် Google Sheet Link / ID ထည့်ရန်
+                  </label>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={manualSheetUrlInput}
+                      onChange={(e) => setManualSheetUrlInput(e.target.value)}
+                      placeholder="https://docs.google.com/spreadsheets/d/..."
+                      className="flex-1 min-w-0 min-h-[40px] px-3 py-2 bg-white border border-stone-300 rounded-xl text-xs font-sans text-stone-900 focus:outline-none focus:border-blue-600"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (manualSheetUrlInput.trim()) {
+                          onSelectGoogleSheet(manualSheetUrlInput.trim());
+                        }
+                      }}
+                      disabled={isSyncingGoogleSheet || !manualSheetUrlInput.trim()}
+                      className="min-h-[40px] px-3 py-1.5 bg-stone-900 hover:bg-stone-800 disabled:bg-stone-300 text-white rounded-xl text-xs font-sans font-semibold cursor-pointer shrink-0"
+                    >
+                      Load
+                    </button>
+                  </div>
+                </div>
+
+                {/* Dynamic Tab Selector */}
+                <div className="lg:col-span-3 space-y-1">
+                  <label className="block text-xs font-semibold text-stone-700 font-sans">
+                    Sheet Tab ရွေးချယ်ရန်
+                  </label>
+                  <select
+                    value={selectedSheetTab}
+                    onChange={(e) => onSelectSheetTab(e.target.value)}
+                    disabled={availableSheetTabs.length === 0}
+                    className="w-full min-h-[40px] px-3 py-2 bg-white border border-stone-300 rounded-xl text-xs font-sans text-stone-900 disabled:bg-stone-100 focus:outline-none focus:border-blue-600"
+                  >
+                    {availableSheetTabs.length === 0 ? (
+                      <option value="">Tab မရှိသေးပါ</option>
+                    ) : (
+                      availableSheetTabs.map((tab) => (
+                        <option key={tab} value={tab}>
+                          {tab}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              {activeSpreadsheetId && selectedSheetTab && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-stone-200 rounded-xl p-3">
+                  <div className="text-xs font-sans text-stone-700">
+                    Active Sheet:{' '}
+                    <strong className="text-stone-950">{activeSpreadsheetTitle}</strong>
+                    <span aria-hidden="true" className="mx-2 text-stone-300">
+                      ·
+                    </span>
+                    Tab: <strong className="text-emerald-800">{selectedSheetTab}</strong>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={onPullFromGoogleSheet}
+                      disabled={isSyncingGoogleSheet}
+                      className="min-h-[38px] px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:bg-stone-300 text-white rounded-xl text-xs font-sans font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <CloudDownload className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {isSyncingGoogleSheet ? 'လုပ်ဆောင်နေသည်...' : 'Google Sheet မှ ဖတ်ယူမည် (Pull)'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setConfirmPushModalOpen(true)}
+                      disabled={isSyncingGoogleSheet}
+                      className="min-h-[38px] px-3.5 py-1.5 bg-stone-900 hover:bg-stone-800 disabled:bg-stone-300 text-white rounded-xl text-xs font-sans font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <CloudUpload className="w-3.5 h-3.5 shrink-0" />
+                      <span>Google Sheet သို့ သိမ်းမည် (Push)</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Linked Sheet Link Bar */}
         <div className="bg-stone-50 border border-stone-200 rounded-xl p-4 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start sm:items-center gap-2.5 min-w-0">
               <LinkIcon className="w-4 h-4 text-blue-700 shrink-0 mt-0.5 sm:mt-0" />
               <div className="min-w-0 space-y-0.5">
                 <p className="text-xs font-sans font-bold text-stone-900">
-                  ချိတ်ဆက်ထားသော Excel Workbook ({sheet.linkedExcelName || 'Mizzima Glossary.xlsx'})
+                  ချိတ်ဆက်ထားသော Sheet ({sheet.linkedExcelName || 'Mizzima Glossary'})
                 </p>
                 {sheet.linkedExcelUrl ? (
                   <a
@@ -266,7 +501,7 @@ const EditorGlossarySheet: React.FC<EditorGlossarySheetProps> = ({
                   </a>
                 ) : (
                   <p className="text-xs text-stone-500 font-sans">
-                    ပြင်ပ Excel Online / SharePoint / Google Sheet လင့်ခ် မသတ်မှတ်ရသေးပါ (Edit Link နှိပ်၍ ချိတ်ဆက်နိုင်ပါသည်)။
+                    Google Sheet သို့မဟုတ် Excel Link မသတ်မှတ်ရသေးပါ။
                   </p>
                 )}
               </div>
@@ -281,24 +516,27 @@ const EditorGlossarySheet: React.FC<EditorGlossarySheetProps> = ({
               }}
               className="min-h-[38px] px-3.5 py-1.5 bg-white hover:bg-stone-100 border border-stone-300 rounded-xl text-xs font-sans font-semibold text-stone-800 cursor-pointer shrink-0 self-start sm:self-auto"
             >
-              {isEditingLink ? 'ပိတ်မည်' : 'Excel Link ချိတ်ဆက် / ပြင်ဆင်မည်'}
+              {isEditingLink ? 'ပိတ်မည်' : 'Sheet Link ပြင်ဆင်မည်'}
             </button>
           </div>
 
           {isEditingLink && (
-            <form onSubmit={handleLinkSubmit} className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-3 border-t border-stone-200">
+            <form
+              onSubmit={handleLinkSubmit}
+              className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-3 border-t border-stone-200"
+            >
               <input
                 type="text"
                 value={linkNameDraft}
                 onChange={(e) => setLinkNameDraft(e.target.value)}
-                placeholder="Workbook အမည် (ဥပမာ Mizzima_Burmese_Glossary.xlsx)"
+                placeholder="Sheet အမည် (ဥပမာ Mizzima_Burmese_Glossary)"
                 className="sm:col-span-4 min-h-[42px] px-3 py-2 bg-white border border-stone-300 rounded-xl text-xs font-sans text-stone-900 focus:outline-none focus:border-blue-600"
               />
               <input
                 type="url"
                 value={linkUrlDraft}
                 onChange={(e) => setLinkUrlDraft(e.target.value)}
-                placeholder="https://1drv.ms/... သို့မဟုတ် SharePoint / Google Sheet Link"
+                placeholder="https://docs.google.com/spreadsheets/d/..."
                 className="sm:col-span-6 min-h-[42px] px-3 py-2 bg-white border border-stone-300 rounded-xl text-xs font-sans text-stone-900 focus:outline-none focus:border-blue-600"
               />
               <button
@@ -313,7 +551,10 @@ const EditorGlossarySheet: React.FC<EditorGlossarySheetProps> = ({
         </div>
 
         {/* Add New Burmese Word / Phrase Form */}
-        <form onSubmit={handleAddSubmit} className="bg-stone-50/70 border border-stone-200 rounded-2xl p-4 sm:p-5 space-y-4">
+        <form
+          onSubmit={handleAddSubmit}
+          className="bg-stone-50/70 border border-stone-200 rounded-2xl p-4 sm:p-5 space-y-4"
+        >
           <h3 className="text-sm font-bold font-serif text-stone-900 flex items-center gap-2">
             <Plus className="w-4 h-4 text-blue-700 shrink-0" />
             <span>မြန်မာစကားလုံး / အသုံးအနှုန်း အသစ်ထည့်သွင်းရန်</span>
@@ -432,7 +673,7 @@ const EditorGlossarySheet: React.FC<EditorGlossarySheetProps> = ({
           </select>
         </div>
 
-        {/* Excel-style Data Table */}
+        {/* Spreadsheet Data Table */}
         <div className="border border-stone-200 rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
@@ -635,7 +876,7 @@ const EditorGlossarySheet: React.FC<EditorGlossarySheetProps> = ({
               <span>ကြည့်ရှုပြင်ဆင်ခွင့်ရှိသော Selected Accounts စီမံခန့်ခွဲမှု</span>
             </h3>
             <p className="text-xs sm:text-sm text-stone-600 font-sans">
-              Mizzima Managing Editor ({MANAGING_EDITOR_EMAIL}) မှ ခွင့်ပြုထားသော Google / Verified အကောင့်များသာ ဤမြန်မာဝေါဟာရ Excel စာရင်းကို မြင်တွေ့အသုံးပြုနိုင်ပါမည်။
+              Mizzima Managing Editor ({MANAGING_EDITOR_EMAIL}) မှ ခွင့်ပြုထားသော Google / Verified အကောင့်များသာ ဤမြန်မာဝေါဟာရ Sheet စာရင်းကို မြင်တွေ့အသုံးပြုနိုင်ပါမည်။
             </p>
           </div>
 
@@ -675,7 +916,10 @@ const EditorGlossarySheet: React.FC<EditorGlossarySheetProps> = ({
             {authorizedEditors
               .filter((ed) => ed.email.toLowerCase() !== MANAGING_EDITOR_EMAIL.toLowerCase())
               .map((editor) => (
-                <div key={editor.email} className="flex items-center justify-between px-4 py-3 bg-white">
+                <div
+                  key={editor.email}
+                  className="flex items-center justify-between px-4 py-3 bg-white"
+                >
                   <div>
                     <p className="font-semibold text-stone-900">{editor.email}</p>
                     <p className="text-xs text-stone-600">
@@ -691,6 +935,52 @@ const EditorGlossarySheet: React.FC<EditorGlossarySheetProps> = ({
                   </button>
                 </div>
               ))}
+          </div>
+        </div>
+      )}
+
+      {/* Explicit Confirmation Modal before updating/overwriting Google Sheet */}
+      {confirmPushModalOpen && (
+        <div
+          className="fixed inset-0 bg-stone-950/50 backdrop-blur-xs flex justify-center items-center z-50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-push-title"
+        >
+          <div className="w-full max-w-md bg-white border border-stone-200 rounded-2xl p-6 shadow-xl space-y-5 animate-fade-in">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-6 h-6 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-1.5">
+                <h3 id="confirm-push-title" className="text-base font-bold font-serif text-stone-950">
+                  Google Sheet အချက်အလက် ပြင်ဆင်အတည်ပြုရန်
+                </h3>
+                <p className="text-xs sm:text-sm text-stone-700 font-sans leading-relaxed">
+                  <strong>{activeSpreadsheetTitle}</strong> ၏ Tab{' '}
+                  <strong>"{selectedSheetTab}"</strong> (Range <code>A1:H2000</code>) ထဲသို့ ဝေါဟာရ{' '}
+                  <strong className="tabular-nums">{sheet.entries.length}</strong> ခု (ခေါင်းစဉ်တန်း + စုစုပေါင်း{' '}
+                  {sheet.entries.length + 1} rows) ကို အစားထိုးရေးသွင်း (Overwrite) မည်ဖြစ်ပါသည်။
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2.5 pt-2 border-t border-stone-100">
+              <button
+                type="button"
+                onClick={() => setConfirmPushModalOpen(false)}
+                disabled={isSyncingGoogleSheet}
+                className="min-h-[42px] px-4 py-2 bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 rounded-xl text-xs font-sans font-semibold cursor-pointer"
+              >
+                မလုပ်တော့ပါ (Cancel)
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmPushToGoogleSheet}
+                disabled={isSyncingGoogleSheet}
+                className="min-h-[42px] px-4 py-2 bg-stone-900 hover:bg-stone-800 disabled:bg-stone-400 text-white rounded-xl text-xs font-sans font-semibold cursor-pointer"
+              >
+                {isSyncingGoogleSheet ? 'သိမ်းဆည်းနေသည်...' : 'အတည်ပြုပြီး Google Sheet သို့ ရေးသွင်းမည်'}
+              </button>
+            </div>
           </div>
         </div>
       )}

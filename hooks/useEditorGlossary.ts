@@ -14,11 +14,22 @@ import {
   saveGlossarySheetChanges,
   subscribeGlossarySheet,
 } from '../services/firebaseService';
+import {
+  GoogleSheetSummary,
+  createGlossaryGoogleSheet,
+  extractSpreadsheetId,
+  getSpreadsheetMetadata,
+  listUserGoogleSheets,
+  readGlossaryFromGoogleSheet,
+  writeGlossaryToGoogleSheet,
+} from '../services/googleSheetsService';
 
 interface UseEditorGlossaryParams {
   currentUser: FirebaseUser | null;
   isSelectedEditor: boolean;
   isManagingEditor: boolean;
+  hasGoogleSheetsToken: boolean;
+  onRefreshTokenStatus: () => void;
   notify: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
 
@@ -34,6 +45,8 @@ export function useEditorGlossary({
   currentUser,
   isSelectedEditor,
   isManagingEditor,
+  hasGoogleSheetsToken,
+  onRefreshTokenStatus,
   notify,
 }: UseEditorGlossaryParams) {
   const [sheet, setSheet] = useState<EditorialGlossarySheet>({
@@ -47,6 +60,15 @@ export function useEditorGlossary({
   const [glossaryLoading, setGlossaryLoading] = useState<boolean>(false);
   const [isSavingSheet, setIsSavingSheet] = useState<boolean>(false);
   const [authorizedEditors, setAuthorizedEditors] = useState<AuthorizedEditorRecord[]>([]);
+
+  // Google Sheets state
+  const [driveSheets, setDriveSheets] = useState<GoogleSheetSummary[]>([]);
+  const [isLoadingDriveSheets, setIsLoadingDriveSheets] = useState<boolean>(false);
+  const [isSyncingGoogleSheet, setIsSyncingGoogleSheet] = useState<boolean>(false);
+  const [activeSpreadsheetId, setActiveSpreadsheetId] = useState<string>('');
+  const [activeSpreadsheetTitle, setActiveSpreadsheetTitle] = useState<string>('');
+  const [availableSheetTabs, setAvailableSheetTabs] = useState<string[]>([]);
+  const [selectedSheetTab, setSelectedSheetTab] = useState<string>('');
 
   useEffect(() => {
     if (!currentUser || !isSelectedEditor) {
@@ -86,6 +108,211 @@ export function useEditorGlossary({
     refreshAuthorizedEditors();
   }, [refreshAuthorizedEditors]);
 
+  const loadSpreadsheetMetadata = useCallback(
+    async (spreadsheetId: string) => {
+      try {
+        const meta = await getSpreadsheetMetadata(spreadsheetId);
+        setActiveSpreadsheetId(meta.spreadsheetId);
+        setActiveSpreadsheetTitle(meta.title);
+        setAvailableSheetTabs(meta.sheetNames);
+        setSelectedSheetTab((prev) =>
+          prev && meta.sheetNames.includes(prev) ? prev : meta.sheetNames[0] || ''
+        );
+        return meta;
+      } catch (err: any) {
+        onRefreshTokenStatus();
+        throw err;
+      }
+    },
+    [onRefreshTokenStatus]
+  );
+
+  const refreshDriveSheets = useCallback(async () => {
+    if (!currentUser || !isSelectedEditor || !hasGoogleSheetsToken) return;
+    setIsLoadingDriveSheets(true);
+    try {
+      const files = await listUserGoogleSheets();
+      setDriveSheets(files);
+      const linkedId = extractSpreadsheetId(sheet.linkedExcelUrl || '');
+      if (linkedId) {
+        await loadSpreadsheetMetadata(linkedId);
+      }
+    } catch (err: any) {
+      console.error('Failed to list Google Sheets:', err);
+      onRefreshTokenStatus();
+      notify(err?.message || 'Google Sheets စာရင်း ရယူခြင်း မအောင်မြင်ပါ။', 'error');
+    } finally {
+      setIsLoadingDriveSheets(false);
+    }
+  }, [
+    currentUser,
+    isSelectedEditor,
+    hasGoogleSheetsToken,
+    sheet.linkedExcelUrl,
+    loadSpreadsheetMetadata,
+    onRefreshTokenStatus,
+    notify,
+  ]);
+
+  useEffect(() => {
+    if (hasGoogleSheetsToken && isSelectedEditor) {
+      refreshDriveSheets();
+    } else {
+      setDriveSheets([]);
+      setAvailableSheetTabs([]);
+      setSelectedSheetTab('');
+      setActiveSpreadsheetId('');
+      setActiveSpreadsheetTitle('');
+    }
+  }, [hasGoogleSheetsToken, isSelectedEditor]);
+
+  const selectGoogleSheet = useCallback(
+    async (urlOrId: string): Promise<boolean> => {
+      if (!currentUser || !isSelectedEditor) return false;
+      const spreadsheetId = extractSpreadsheetId(urlOrId);
+      if (!spreadsheetId) {
+        notify('Google Sheet URL သို့မဟုတ် Spreadsheet ID ပုံစံ မမှန်ကန်ပါ။', 'error');
+        return false;
+      }
+      setIsSyncingGoogleSheet(true);
+      try {
+        const meta = await loadSpreadsheetMetadata(spreadsheetId);
+        await saveGlossarySheetChanges(currentUser, (curr) => ({
+          ...curr,
+          linkedExcelUrl: meta.spreadsheetUrl,
+          linkedExcelName: meta.title,
+        }));
+        notify(`"${meta.title}" Google Sheet ကို ချိတ်ဆက်ပြီးပါပြီ။`, 'success');
+        return true;
+      } catch (err: any) {
+        onRefreshTokenStatus();
+        notify(err?.message || 'Google Sheet ချိတ်ဆက်ခြင်း မအောင်မြင်ပါ။', 'error');
+        return false;
+      } finally {
+        setIsSyncingGoogleSheet(false);
+      }
+    },
+    [currentUser, isSelectedEditor, loadSpreadsheetMetadata, onRefreshTokenStatus, notify]
+  );
+
+  const createNewGoogleSheet = useCallback(
+    async (customTitle?: string): Promise<boolean> => {
+      if (!currentUser || !isSelectedEditor) return false;
+      setIsSyncingGoogleSheet(true);
+      try {
+        const title =
+          customTitle?.trim() || 'Mizzima Managing Editor — Burmese Glossary';
+        const meta = await createGlossaryGoogleSheet(
+          title,
+          sheet.entries,
+          currentUser.email || ''
+        );
+        setActiveSpreadsheetId(meta.spreadsheetId);
+        setActiveSpreadsheetTitle(meta.title);
+        setAvailableSheetTabs(meta.sheetNames);
+        setSelectedSheetTab(meta.sheetNames[0] || '');
+        await saveGlossarySheetChanges(currentUser, (curr) => ({
+          ...curr,
+          linkedExcelUrl: meta.spreadsheetUrl,
+          linkedExcelName: meta.title,
+        }));
+        const files = await listUserGoogleSheets();
+        setDriveSheets(files);
+        notify(`Google Sheet အသစ် "${meta.title}" ကို ဖန်တီးချိတ်ဆက်ပြီးပါပြီ။`, 'success');
+        return true;
+      } catch (err: any) {
+        onRefreshTokenStatus();
+        notify(err?.message || 'Google Sheet အသစ်ဖန်တီးခြင်း မအောင်မြင်ပါ။', 'error');
+        return false;
+      } finally {
+        setIsSyncingGoogleSheet(false);
+      }
+    },
+    [currentUser, isSelectedEditor, sheet.entries, onRefreshTokenStatus, notify]
+  );
+
+  const pullFromGoogleSheet = useCallback(async (): Promise<void> => {
+    if (!currentUser || !isSelectedEditor || !activeSpreadsheetId || !selectedSheetTab) {
+      notify('Google Sheet နှင့် Sheet Tab ကို ဦးစွာ ရွေးချယ်ပါ။', 'error');
+      return;
+    }
+    setIsSyncingGoogleSheet(true);
+    try {
+      const incoming = await readGlossaryFromGoogleSheet(
+        activeSpreadsheetId,
+        selectedSheetTab,
+        currentUser.email || ''
+      );
+      if (incoming.length === 0) {
+        notify(`"${selectedSheetTab}" Tab ထဲတွင် ထည့်သွင်းနိုင်သော ဝေါဟာရများ မတွေ့ရှိပါ။`, 'info');
+        return;
+      }
+
+      await saveGlossarySheetChanges(currentUser, (curr) => {
+        const existingMap = new Map(curr.entries.map((e) => [e.burmeseTerm, e]));
+        incoming.forEach((item) => {
+          existingMap.set(item.burmeseTerm, item);
+        });
+        return {
+          ...curr,
+          entries: Array.from(existingMap.values()),
+        };
+      });
+
+      notify(
+        `Google Sheet ("${selectedSheetTab}") မှ ဝေါဟာရ (${incoming.length}) ခု ဖတ်ယူချိတ်ဆက်ပြီးပါပြီ။`,
+        'success'
+      );
+    } catch (err: any) {
+      onRefreshTokenStatus();
+      notify(err?.message || 'Google Sheet မှ ဖတ်ယူခြင်း မအောင်မြင်ပါ။', 'error');
+    } finally {
+      setIsSyncingGoogleSheet(false);
+    }
+  }, [
+    currentUser,
+    isSelectedEditor,
+    activeSpreadsheetId,
+    selectedSheetTab,
+    onRefreshTokenStatus,
+    notify,
+  ]);
+
+  const pushToGoogleSheet = useCallback(async (): Promise<boolean> => {
+    if (!currentUser || !isSelectedEditor || !activeSpreadsheetId || !selectedSheetTab) {
+      notify('Google Sheet နှင့် Sheet Tab ကို ဦးစွာ ရွေးချယ်ပါ။', 'error');
+      return false;
+    }
+    setIsSyncingGoogleSheet(true);
+    try {
+      const writtenCount = await writeGlossaryToGoogleSheet(
+        activeSpreadsheetId,
+        selectedSheetTab,
+        sheet.entries,
+        currentUser.email || ''
+      );
+      notify(
+        `Google Sheet ("${selectedSheetTab}") သို့ ဝေါဟာရ (${writtenCount}) ခု အောင်မြင်စွာ သိမ်းဆည်းပြီးပါပြီ။`,
+        'success'
+      );
+      return true;
+    } catch (err: any) {
+      onRefreshTokenStatus();
+      notify(err?.message || 'Google Sheet သို့ ရေးသွင်းခြင်း မအောင်မြင်ပါ။', 'error');
+      return false;
+    } finally {
+      setIsSyncingGoogleSheet(false);
+    }
+  }, [
+    currentUser,
+    isSelectedEditor,
+    activeSpreadsheetId,
+    selectedSheetTab,
+    sheet.entries,
+    onRefreshTokenStatus,
+    notify,
+  ]);
+
   const addEntry = useCallback(
     async (draft: {
       burmeseTerm: string;
@@ -117,7 +344,7 @@ export function useEditorGlossary({
           ...curr,
           entries: [newEntry, ...curr.entries],
         }));
-        notify('ဝေါဟာရအသစ်ကို Excel စာရင်းတွင် သိမ်းဆည်းပြီးပါပြီ။', 'success');
+        notify('ဝေါဟာရအသစ်ကို စာရင်းတွင် သိမ်းဆည်းပြီးပါပြီ။', 'success');
         return true;
       } catch (err: any) {
         notify(err?.message || 'သိမ်းဆည်းခြင်း မအောင်မြင်ပါ။', 'error');
@@ -186,7 +413,7 @@ export function useEditorGlossary({
       if (!currentUser || !isSelectedEditor) return false;
       const trimmedUrl = linkedExcelUrl.trim();
       if (trimmedUrl && !/^https?:\/\//i.test(trimmedUrl)) {
-        notify('Excel Sheet Link သည် http:// သို့မဟုတ် https:// ဖြင့် စတင်ရပါမည်။', 'error');
+        notify('Sheet Link သည် http:// သို့မဟုတ် https:// ဖြင့် စတင်ရပါမည်။', 'error');
         return false;
       }
       setIsSavingSheet(true);
@@ -196,16 +423,20 @@ export function useEditorGlossary({
           linkedExcelUrl: trimmedUrl,
           linkedExcelName: linkedExcelName.trim() || curr.linkedExcelName,
         }));
-        notify('Excel Sheet ချိတ်ဆက်မှုလင့်ခ်ကို သိမ်းဆည်းပြီးပါပြီ။', 'success');
+        const spreadsheetId = extractSpreadsheetId(trimmedUrl);
+        if (spreadsheetId && hasGoogleSheetsToken) {
+          await loadSpreadsheetMetadata(spreadsheetId);
+        }
+        notify('Sheet ချိတ်ဆက်မှုလင့်ခ်ကို သိမ်းဆည်းပြီးပါပြီ။', 'success');
         return true;
       } catch (err: any) {
-        notify(err?.message || 'Excel Link သိမ်းဆည်းခြင်း မအောင်မြင်ပါ။', 'error');
+        notify(err?.message || 'Link သိမ်းဆည်းခြင်း မအောင်မြင်ပါ။', 'error');
         return false;
       } finally {
         setIsSavingSheet(false);
       }
     },
-    [currentUser, isSelectedEditor, notify]
+    [currentUser, isSelectedEditor, hasGoogleSheetsToken, loadSpreadsheetMetadata, notify]
   );
 
   const exportToExcel = useCallback(() => {
@@ -272,26 +503,24 @@ export function useEditorGlossary({
         const parsedEntries: BurmeseGlossaryEntry[] = rawRows
           .map((row, idx): BurmeseGlossaryEntry | null => {
             const values = Object.values(row).map((v) => String(v ?? '').trim());
-            const burmeseTerm =
-              String(
-                row['မြန်မာစကားလုံး / အသုံးအနှုန်း (Burmese Term / Phrase)'] ??
-                  row['Burmese Term'] ??
-                  row['Term'] ??
-                  row['Phrase'] ??
-                  row['မြန်မာစကားလုံး'] ??
-                  values[0] ??
-                  ''
-              ).trim();
-            const preferredUsage =
-              String(
-                row['သုံးစွဲရမည့် စံနှုန်း / အဓိပ္ပာယ် (Preferred Usage)'] ??
-                  row['Preferred Usage'] ??
-                  row['Standard'] ??
-                  row['Definition'] ??
-                  row['သုံးစွဲရမည့် စံနှုန်း'] ??
-                  values[1] ??
-                  ''
-              ).trim();
+            const burmeseTerm = String(
+              row['မြန်မာစကားလုံး / အသုံးအနှုန်း (Burmese Term / Phrase)'] ??
+                row['Burmese Term'] ??
+                row['Term'] ??
+                row['Phrase'] ??
+                row['မြန်မာစကားလုံး'] ??
+                values[0] ??
+                ''
+            ).trim();
+            const preferredUsage = String(
+              row['သုံးစွဲရမည့် စံနှုန်း / အဓိပ္ပာယ် (Preferred Usage)'] ??
+                row['Preferred Usage'] ??
+                row['Standard'] ??
+                row['Definition'] ??
+                row['သုံးစွဲရမည့် စံနှုန်း'] ??
+                values[1] ??
+                ''
+            ).trim();
 
             if (!burmeseTerm || !preferredUsage) return null;
 
@@ -353,7 +582,7 @@ export function useEditorGlossary({
       try {
         await addAuthorizedEditor(currentUser, email, displayName);
         await refreshAuthorizedEditors();
-        notify(`${email.trim()} အား ဝေါဟာရ Excel စာရင်း ကြည့်ရှုခွင့်ပေးပြီးပါပြီ။`, 'success');
+        notify(`${email.trim()} အား ဝေါဟာရ Sheet ကြည့်ရှုခွင့်ပေးပြီးပါပြီ။`, 'success');
         return true;
       } catch (err: any) {
         notify(err?.message || 'အကောင့်ခွင့်ပြုခြင်း မအောင်မြင်ပါ။', 'error');
@@ -382,6 +611,19 @@ export function useEditorGlossary({
     glossaryLoading,
     isSavingSheet,
     authorizedEditors,
+    driveSheets,
+    isLoadingDriveSheets,
+    isSyncingGoogleSheet,
+    activeSpreadsheetId,
+    activeSpreadsheetTitle,
+    availableSheetTabs,
+    selectedSheetTab,
+    setSelectedSheetTab,
+    refreshDriveSheets,
+    selectGoogleSheet,
+    createNewGoogleSheet,
+    pullFromGoogleSheet,
+    pushToGoogleSheet,
     addEntry,
     updateEntry,
     deleteEntry,
