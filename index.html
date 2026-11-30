@@ -2,58 +2,16 @@
 <html lang="my">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Burmese News AI Studio</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@100..900&family=Noto+Serif+Myanmar:wght@100..900&family=Lora:ital,wght@0,400..700;1,400..700&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet">
-    <style>
-      /* Custom scrollbar for webkit browsers */
-      ::-webkit-scrollbar {
-        width: 10px;
-        height: 10px;
-      }
-      ::-webkit-scrollbar-track {
-        background: #f0f9ff; /* sky-50 */
-        border-radius: 10px;
-      }
-      ::-webkit-scrollbar-thumb {
-        background: #60a5fa; /* blue-400 */
-        border-radius: 10px;
-        border: 2px solid #f0f9ff; /* Track color for padding */
-      }
-      ::-webkit-scrollbar-thumb:hover {
-        background: #3b82f6; /* blue-500 */
-      }
-      body {
-        font-family: 'Noto Sans Myanmar', 'Lora', 'Georgia', sans-serif;
-        -webkit-font-smoothing: antialiased;
-        -moz-osx-font-smoothing: grayscale;
-      }
-      h1, h2, h3, h4, h5, h6 {
-        font-family: 'Noto Serif Myanmar', 'Playfair Display', 'Georgia', serif;
-      }
-      .font-newspaper-title {
-        font-family: 'Noto Serif Myanmar', 'Playfair Display', 'Georgia', serif;
-      }
-      .font-newspaper-body {
-        font-family: 'Noto Sans Myanmar', 'Lora', 'Georgia', sans-serif;
-      }
-      /* 
-        Enhanced focus style for accessibility.
-        Using !important to ensure this visible style overrides any conflicting
-        utility classes (like Tailwind's focus:outline-none) across the application,
-        providing a consistent and clear focus indicator for keyboard users.
-      */
-      *:focus-visible {
-        outline: 2px solid #2563eb !important; /* blue-600 */
-        outline-offset: 2px !important;
-        box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.3) !important; /* Lighter blue shadow */
-      }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>MZM News Writer V3</title>
+    <meta name="description" content="A professional AI-powered news script generator for Myanmar media. Features Mizzima house-style compliance, SEO optimization, long-form article support, server-side scraping, and multi-format file parsing." />
+    <meta property="og:title" content="MZM News Writer V3" />
+    <meta property="og:description" content="A professional AI-powered news script generator for Myanmar media with Mizzima house-style compliance, bilingual translation, and editorial proofreading." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Lora:ital,wght@0,400..700;1,400..700&family=Noto+Sans+Myanmar:wght@400;500;600;700&family=Noto+Serif+Myanmar:wght@500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet" />
   </head>
-  <body class="bg-gradient-to-br from-sky-50 via-slate-100 to-blue-100 text-black">
+  <body class="bg-[#FAF9F6] text-stone-900 selection:bg-blue-100 selection:text-blue-900">
     <div id="root"></div>
     <script type="module" src="/index.tsx"></script>
   </body>

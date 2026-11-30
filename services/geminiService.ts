@@ -120,7 +120,7 @@ const generateScriptInternal = async (
   useSearchGrounding: boolean = false,
   systemInstruction: string = SYSTEM_INSTRUCTION_SCRIPT_WRITER_BURMESE,
 ): Promise<GeneratedScriptResponse> => {
-  const cachePayload = { prompt, useSearchGrounding, systemInstruction };
+  const cachePayload = { prompt, useSearchGrounding, systemInstruction, styleVersion: 'mizzima-v3' };
   const cacheKey = await generateCacheKey(cachePayload);
   const cached = getFromCache<GeneratedScriptResponse>(cacheKey);
   if (cached) {
@@ -168,7 +168,8 @@ Directives:
 4. Reorganize any disjointed raw details into a standard journalistic pyramid (most critical hook first, followed by key evidence, quotes, and background).
 5. Translate tables or raw lists into fully cohesive, fluid literary Burmese prose.
 6. Absolutely forbid inventing or hallucinating any facts, names, dates, or numbers not present in the source text.
-7. Focus onproducing a polished title and clean paragraphs with double line-breaks.`;
+7. Strictly follow Mizzima House-style: keep full honorifics ('ဦး', 'ဒေါ်', 'ကို', 'မ', ranks) on EVERY mention of Burmese names; write full Burmese name + English acronym in parentheses on FIRST mention for ethnic groups/EAOs/political parties; use Mizzima political terms ('စစ်ကော်မရှင်တပ်'/'စစ်အုပ်စုတပ်', 'ကရင်နီပြည်နယ်', etc.); write 'တ' instead of 'တစ်'.
+8. Focus on producing a polished title and clean paragraphs with double line-breaks (no Markdown symbols or structural labels).`;
   return generateScriptInternal(prompt, false, SYSTEM_INSTRUCTION_SCRIPT_WRITER_BURMESE);
 };
 
@@ -185,6 +186,7 @@ export const generateScriptFromUrl = async (
   const prompt = `The following text was extracted from the URL: ${url}. Based *only* on this information, generate a professional news script in ${LANGUAGE_BURMESE}.
 ${lengthInstruction} ${toneInstruction} ${typeInstruction}
 The script must strictly summarize the provided text and not introduce any new facts.
+Strictly adhere to Mizzima House-style: keep full personal honorifics on EVERY mention, write full Burmese name + English acronym on FIRST mention for ethnic groups/EAOs/political parties, use Mizzima political terms ('စစ်ကော်မရှင်တပ်'/'စစ်အုပ်စုတပ်', 'ကရင်နီပြည်နယ်'), and apply Mizzima number/spelling rules ('တ' instead of 'တစ်', 'ဒသမ' for decimals).
 Focus on producing the news script body and titles with Burmese native writing style.
 
 Extracted Content:
@@ -206,8 +208,7 @@ export const generateScriptFromReport = async (
   const typeInstruction = getScriptTypeInstruction(scriptType);
 
   const systemInstruction = targetLanguage === 'English'
-    ? `You are an elite senior editor for esteemed international news agencies covering Myanmar (such as Reuters, BBC News, and AP). Your core competency is examining dense organizational data, research papers, human rights briefings, and UN publications, and translating them into clear, compelling, objective, and premium news copy in English.
-Always format into logical paragraph structures separated by double line-breaks. Adopt a formal, balanced broadcast or print journalistic tone. Strictly avoid any Markdown tags (such as **, *, or # for headings) or text labels like 'Lead:', 'Body:', 'Conclusion:', or 'Headline:'.`
+    ? SYSTEM_INSTRUCTION_SCRIPT_WRITER_ENGLISH
     : SYSTEM_INSTRUCTION_REPORT_WRITER;
 
   const prompt = `The following is an official news report, census data, research journal, UN report, human rights briefing, or institutional press release.
@@ -224,10 +225,11 @@ Instructions and Style Guides:
 3. ${typeInstruction}
 4. Write a compelling, objective title at the start of the script.
 5. Identify the source institution (UNHCR, WHO, UNOCHA, etc.) in the lead.
-6. Extract key metrics, rates, comparisons, or dates to represent in the 'statistics' and 'chartData' JSON structures. Translate any chart labels or titles to the output language (${targetLanguage === 'English' ? 'English' : LANGUAGE_BURMESE}).
-7. Maintain absolute, uncompromising factual conformity with the original document. Do not extrapolate, assume, or insert external facts.`;
+6. Strictly enforce Mizzima House-style: retain full personal honorifics on every mention, spell out full organization/ethnic group/political party name + English acronym on first mention, and use consistent Mizzima political terms.
+7. Extract key metrics, rates, comparisons, or dates to represent in the 'statistics' and 'chartData' JSON structures. Translate any chart labels or titles to the output language (${targetLanguage === 'English' ? 'English' : LANGUAGE_BURMESE}).
+8. Maintain absolute, uncompromising factual conformity with the original document. Do not extrapolate, assume, or insert external facts.`;
 
-  const cachePayload = { prompt, purpose: 'report-news-v2', targetLanguage, scriptLength, scriptTone, scriptType };
+  const cachePayload = { prompt, purpose: 'report-news-v3-mizzima', targetLanguage, scriptLength, scriptTone, scriptType };
   const cacheKey = await generateCacheKey(cachePayload);
   const cached = getFromCache<GeneratedScriptResponse>(cacheKey);
   if (cached) {
@@ -332,6 +334,7 @@ export const performEnToMyTranslationAndScriptGeneration = async (
   const promptForScript = `The following ${LANGUAGE_BURMESE} text is a translation from an English news source. Based *only* on this translated information, **restructure and format it into a professional news script** in ${LANGUAGE_BURMESE}.
 ${lengthInstruction} ${toneInstruction} ${typeInstruction}
 The script must strictly summarize and adapt the provided translated text into a news format. Do not invent new facts.
+Strictly enforce Mizzima House-style: keep full personal honorifics on EVERY mention, write full Burmese name + English acronym on FIRST mention for ethnic groups/EAOs/political parties, use Mizzima political terms ('စစ်ကော်မရှင်တပ်'/'စစ်အုပ်စုတပ်', 'ကရင်နီပြည်နယ်'), and apply Mizzima number/spelling rules ('တ' instead of 'တစ်', 'ဒသမ' for decimals).
 Focus on producing the news script body and titles with a professional Burmese news writing style.
 
 Translated ${LANGUAGE_BURMESE} Content:
@@ -381,6 +384,7 @@ export const performMyToEnTranslationAndScriptGeneration = async (
   
   const promptForScript = `The following ${LANGUAGE_ENGLISH} text is a translation from a Burmese news source. Based *only* on this translated information, **restructure and format it into a professional news script** in ${LANGUAGE_ENGLISH}.
 ${lengthInstruction} ${toneInstruction}
+Strictly enforce Mizzima English House-style: retain Burmese honorifics ('U', 'Daw', 'Ko', 'Ma', ranks) on EVERY mention, write full organization/ethnic group/political party name + English acronym on FIRST mention, and use Mizzima political terminology ('the military junta', 'junta forces', 'Karenni State').
 The script must strictly summarize and adapt the provided translated text into a news format. Do not invent new facts.
 
 Translated ${LANGUAGE_ENGLISH} Content:
@@ -411,7 +415,7 @@ ${translatedContent}
 
 
 export const proofreadScript = async (originalScript: string): Promise<string> => { 
-  const cachePayload = { originalScript, purpose: 'proofread' };
+  const cachePayload = { originalScript, purpose: 'proofread-mizzima-v3' };
   const cacheKey = await generateCacheKey(cachePayload);
   const cached = getFromCache<string>(cacheKey);
   if (cached) {

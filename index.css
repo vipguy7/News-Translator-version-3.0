@@ -1,12 +1,96 @@
 @import "tailwindcss";
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Noto+Sans+Myanmar:wght@400;700&family=Padauk:wght@400;700&display=swap');
 
 @theme {
-  --font-newspaper-title: "Playfair Display", "Noto Sans Myanmar", serif;
-  --font-newspaper-body: "Charter", "Bitstream Charter", "Sitka Text", "Padauk", "Noto Sans Myanmar", Cambria, serif;
+  --font-serif: "Noto Serif Myanmar", "Playfair Display", Georgia, serif;
+  --font-sans: "Noto Sans Myanmar", "Lora", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-newspaper-title: "Noto Serif Myanmar", "Playfair Display", Georgia, serif;
+  --font-newspaper-body: "Noto Sans Myanmar", "Lora", Georgia, serif;
 }
 
-html, body {
-  margin: 0;
-  padding: 0;
+@layer base {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: #faf9f6;
+    color: #1c1917;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+}
+
+/* Custom editorial scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f5f5f4;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Myanmar script reading comfort */
+.myanmar-prose {
+  font-family: var(--font-newspaper-body);
+  line-height: 1.85;
+  letter-spacing: 0.005em;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

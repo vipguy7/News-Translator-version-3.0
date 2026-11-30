@@ -3,18 +3,15 @@ import path from 'path';
 import cors from 'cors';
 import 'dotenv/config';
 import { createServer as createViteServer } from 'vite';
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
 import { JSDOM } from 'jsdom';
 import { Readability } from '@mozilla/readability';
 import pdfParse from 'pdf-parse-fork';
 import mammoth from 'mammoth';
 
-// These would normally be imported from constants.ts, but to ensure 
-// server-side execution without potential browser-only code in constants,
-// we define the core ones here or use them directly if possible.
-// For now, I'll import from constants.ts since it looks safe (no DOM dependecies).
 import { 
     GEMINI_MODEL_TEXT, 
+    MIZZIMA_HOUSE_STYLE_RULES,
     SYSTEM_INSTRUCTION_PROOFREADER,
     SYSTEM_INSTRUCTION_SEO_OPTIMIZER,
     SYSTEM_INSTRUCTION_CATEGORIZER,
@@ -30,9 +27,12 @@ async function startServer() {
   // Helper for Gemini API
   const getAiClient = (req: express.Request) => {
     const customKey = req.headers['x-custom-gemini-key'];
-    const apiKey = (typeof customKey === 'string' && customKey.trim()) ? customKey.trim() : undefined;
+    const apiKey = (typeof customKey === 'string' && customKey.trim()) 
+      ? customKey.trim() 
+      : (process.env.GEMINI_API_KEY ? process.env.GEMINI_API_KEY.trim() : undefined);
+
     if (!apiKey) {
-      throw new Error('ကိုယ်ပိုင် Gemini API Key မတွေ့ရှိပါ။ ကျေးဇူးပြု၍ Settings (ညာဘက်အပေါ်ဒေါင့်) တွင် သင့်ကိုယ်ပိုင် Gemini API Key (Google AI Studio Key) ကို ဦးစွာ ထည့်သွင်းသိမ်းဆည်းပေးပါ။ (No personal Gemini API Key supplied. Please enter your personal Gemini API Key under Settings in the top-right to proceed.)');
+      throw new Error('Gemini API Key မတွေ့ရှိပါ။ ကျေးဇူးပြု၍ Settings (ညာဘက်အပေါ်ဒေါင့်) တွင် သင့်ကိုယ်ပိုင် Gemini API Key ကို ထည့်သွင်းသိမ်းဆည်းပေးပါ သို့မဟုတ် GEMINI_API_KEY စနစ်ကီးကို သတ်မှတ်ပေးပါ။ (No Gemini API Key supplied. Please enter your Gemini API Key in Settings or set GEMINI_API_KEY in the environment.)');
     }
     return new GoogleGenAI({
       apiKey,
@@ -238,10 +238,11 @@ async function startServer() {
       const { text, targetLanguage } = req.body;
       const ai = getAiClient(req);
 
-      const prompt = `You are a professional research analyst and investigative editor.
+      const prompt = `You are a professional research analyst and Mizzima Media investigative editor.
 Analyze the following document/report and provide an incredibly concise, high-fidelity, and well-structured factual summary.
 Output the summary in bullet points using ${targetLanguage === 'English' ? 'English' : 'Burmese'}.
-Do not extrapolate, insert external facts, or use subjective filler. Just output a clean, bulleted list of 5-8 major factual takeaways and key statistics. Ensure absolutely no Markdown headings or bold titles are used other than simple list bullets.
+Strictly adhere to Mizzima Media house-style rules (keep full personal honorifics on every mention, spell out ethnic groups/EAOs/political parties with full name + English acronym on first mention, use Mizzima political terminology such as စစ်ကော်မရှင်/စစ်အုပ်စု/ကရင်နီပြည်နယ်).
+Do not extrapolate, insert external facts, or use subjective filler. Output a clean, bulleted list of 5-8 major factual takeaways and key statistics without Markdown headings or bold titles.
 
 Report Document Content:
 """
@@ -252,7 +253,7 @@ ${text}
         model: GEMINI_MODEL_TEXT,
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         config: {
-          systemInstruction: "You are an expert report summarizer. Output 5-8 bullet points of high-fidelity factual key findings. Do not add intro or outro conversational text."
+          systemInstruction: `You are an expert Mizzima Media report summarizer. Output 5-8 bullet points of high-fidelity factual key findings following Mizzima terminology rules. Do not add intro or outro conversational text.\n${MIZZIMA_HOUSE_STYLE_RULES}`
         }
       });
 
@@ -423,21 +424,32 @@ ${text}
   app.post('/api/diagnose-api-status', async (req, res) => {
     try {
       const customKey = req.headers['x-custom-gemini-key'];
-      const apiKey = (typeof customKey === 'string' && customKey.trim()) ? customKey.trim() : undefined;
+      const apiKey = (typeof customKey === 'string' && customKey.trim()) 
+        ? customKey.trim() 
+        : (process.env.GEMINI_API_KEY ? process.env.GEMINI_API_KEY.trim() : undefined);
       
       if (!apiKey) {
         return res.json({ 
           status: 'error', 
           reason: 'Gemini API Key ရှာမတွေ့ပါ။', 
-          advice: 'Settings တွင် သင့်၏ ကိုယ်ပိုင် Google AI Studio API Key ကို ဦးစွာ ထည့်သွင်းသိမ်းဆည်းပေးပါ။ (No custom or platform API key exists. Enter a personal Gemini API Key)' 
+          advice: 'Settings တွင် သင့်၏ ကိုယ်ပိုင် Google AI Studio API Key ကို ဦးစွာ ထည့်သွင်းသိမ်းဆည်းပေးပါ သို့မဟုတ် GEMINI_API_KEY စနစ်ကီးကို သတ်မှတ်ပေးပါ။' 
         });
       }
       
-      const ai = new GoogleGenAI({ apiKey });
+      const ai = new GoogleGenAI({ 
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          }
+        }
+      });
       const testResponse = await ai.models.generateContent({
         model: GEMINI_MODEL_TEXT,
-        contents: [{ role: 'user', parts: [{ text: 'OK' }] }],
-        config: { maxOutputTokens: 2 }
+        contents: [{ role: 'user', parts: [{ text: 'Reply with OK' }] }],
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW }
+        }
       });
       
       if (testResponse.text) {
