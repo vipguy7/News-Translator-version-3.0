@@ -5,6 +5,9 @@ import { UserProfile } from '../services/firebaseService';
 interface TopNavBarProps {
   userEmail: string;
   userProfile: UserProfile | null;
+  isSelectedEditor: boolean;
+  activeView: 'newsroom' | 'glossary';
+  onChangeView: (view: 'newsroom' | 'glossary') => void;
   onOpenSettings: () => void;
   onOpenHelp: () => void;
   onOpenPolicy: () => void;
@@ -14,6 +17,9 @@ interface TopNavBarProps {
 const TopNavBar: React.FC<TopNavBarProps> = ({
   userEmail,
   userProfile,
+  isSelectedEditor,
+  activeView,
+  onChangeView,
   onOpenSettings,
   onOpenHelp,
   onOpenPolicy,
@@ -23,18 +29,45 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
 
   return (
     <header className="bg-white border-b border-stone-200">
-      {/* Primary 3-Zone Top Bar */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
-        {/* Zone 1: Single-line Brand Wordmark */}
-        <span className="text-lg sm:text-xl font-bold tracking-tight text-stone-900 font-serif whitespace-nowrap shrink-0">
+        <button
+          type="button"
+          onClick={() => onChangeView('newsroom')}
+          className="text-lg sm:text-xl font-bold tracking-tight text-stone-900 font-serif whitespace-nowrap shrink-0 cursor-pointer"
+        >
           MZM News Writer
-        </span>
+        </button>
 
-        {/* Zone 2: Concise single-line navigation links */}
         <nav
           aria-label="Primary navigation"
           className="hidden md:flex items-center gap-6 text-sm font-medium text-stone-600 font-sans"
         >
+          {isSelectedEditor && (
+            <>
+              <button
+                type="button"
+                onClick={() => onChangeView('newsroom')}
+                className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2 ${
+                  activeView === 'newsroom'
+                    ? 'text-blue-700 font-semibold underline underline-offset-4'
+                    : 'hover:text-stone-900'
+                }`}
+              >
+                သတင်းရေးသားခန်း
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeView('glossary')}
+                className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2 ${
+                  activeView === 'glossary'
+                    ? 'text-emerald-700 font-semibold underline underline-offset-4'
+                    : 'hover:text-stone-900'
+                }`}
+              >
+                ဝေါဟာရ Excel စာရင်း
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={onOpenHelp}
@@ -58,7 +91,6 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
           </button>
         </nav>
 
-        {/* Zone 3: Single Primary Action + Mobile Menu Trigger */}
         <div className="flex items-center gap-3 shrink-0">
           <button
             type="button"
@@ -80,7 +112,6 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
         </div>
       </div>
 
-      {/* Mobile Collapsible Drawer */}
       {mobileMenuOpen && (
         <div className="md:hidden border-t border-stone-200 bg-white px-4 py-4 space-y-2 animate-fade-in">
           <div className="pb-3 mb-2 border-b border-stone-100 text-xs text-stone-600 font-sans space-y-1">
@@ -91,6 +122,35 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
                 : `လက်ကျန် အခမဲ့အကြိမ်ရေ: ${userProfile?.credits ?? 0} / 30`}
             </p>
           </div>
+
+          {isSelectedEditor && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onChangeView('newsroom');
+                }}
+                className={`w-full min-h-[44px] text-left px-3 py-2.5 rounded-lg text-sm font-medium font-sans cursor-pointer ${
+                  activeView === 'newsroom' ? 'bg-blue-50 text-blue-800 font-semibold' : 'text-stone-700 hover:bg-stone-100'
+                }`}
+              >
+                သတင်းရေးသားခန်း
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onChangeView('glossary');
+                }}
+                className={`w-full min-h-[44px] text-left px-3 py-2.5 rounded-lg text-sm font-medium font-sans cursor-pointer ${
+                  activeView === 'glossary' ? 'bg-emerald-50 text-emerald-800 font-semibold' : 'text-stone-700 hover:bg-stone-100'
+                }`}
+              >
+                ဝေါဟာရ Excel စာရင်း (Managing Editor)
+              </button>
+            </>
+          )}
 
           <button
             type="button"
@@ -137,7 +197,6 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
         </div>
       )}
 
-      {/* Clean Unboxed Account Strip below Top Bar (Desktop) */}
       <div className="hidden md:block bg-[#FAF9F6] border-t border-stone-200/70">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between text-xs text-stone-600 font-sans">
           <div className="flex items-center gap-2 min-w-0">

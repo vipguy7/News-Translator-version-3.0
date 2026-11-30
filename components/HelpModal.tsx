@@ -8,28 +8,20 @@ interface HelpModalProps {
 
 const HELP_MODULES = [
   {
-    title: 'စာကြမ်းဖိုင်မှ သတင်းအချော ရေးသားခြင်း (File Input)',
-    desc: 'မိမိရေးသားထားသည့် စာကြမ်းဖိုင် .txt, .pdf သို့မဟုတ် .docx ဖိုင်ကို ရွေးချယ်ပြီး၊ ဗီဒီယိုသတင်း script သို့မဟုတ် သတင်းစာသား အချောကို ပြန်လည်ရေးသားပေးပါသည်။ မူရင်းအချက်အလက်များထက် ကျော်လွန်ဖန်တီးခြင်း မရှိစေရန် ထိန်းညှိထားပါသည်။',
+    title: '၁။ သတင်းရင်းမြစ် (URL နှင့် Copied Text)',
+    desc: 'အင်္ဂလိပ် သို့မဟုတ် မြန်မာသတင်းလင့်ခ် (URL) သို့မဟုတ် ကူးထည့်စာသား (Copied Text) ကို ထည့်သွင်း၍ သတင်းစာမူနှင့် ဗီဒီယိုဇာတ်ညွှန်းများ ထုတ်လုပ်နိုင်ပါသည်။',
   },
   {
-    title: 'ဝဘ်ဆိုက် (URL) မှ သတင်းထုတ်လုပ်ခြင်း',
-    desc: 'အသုံးပြုလိုသည့် သတင်း web link ကို ထည့်သွင်းလိုက်ပါက စာမျက်နှာမှ သတင်းစာသားများကို သီးသန့်ဆွဲထုတ်ပြီး ရွေးချယ်ထားသော သတင်းပုံစံသို့ ပြန်လည်ရေးသားပေးပါသည်။',
+    title: '၂။ Content Type (News Post နှင့် Video Voice-Over)',
+    desc: 'News Post (တရားဝင် သတင်းရေးသားမှု စာသား) သို့မဟုတ် Video Voice-Over Script (ဗီဒီယို နောက်ခံအသံသွင်း ဇာတ်ညွှန်း) နှစ်မျိုးမှ ရွေးချယ်ထုတ်လုပ်နိုင်ပါသည်။',
   },
   {
-    title: 'ဘာသာပြန်သတင်း (အင်္ဂလိပ် - မြန်မာ)',
-    desc: 'မူရင်း အင်္ဂလိပ်သတင်းလင့်ခ်ကို ထည့်သွင်းပြီး မြန်မာဘာသာသို့ မဇ္ဈိမသတင်းခန်း စံနှုန်းများနှင့်အညီ ပြန်ဆိုရေးသားပေးပါသည်။',
+    title: '၃။ Type-1, Type-2 နှင့် Type-3 ပုံစံများ',
+    desc: 'Type-1 (အင်္ဂလိပ်မှ မြန်မာသို့ အချက်အလက်မလျော့ တိုက်ရိုက်ဘာသာပြန်)၊ Type-2 (နားလည်လွယ်သော မဇ္ဈိမသတင်းဟန်)၊ Type-3 (သဘာဝဘေးနှင့် အရေးကြီးဖြစ်ရပ် LIVE တင်ဆက်ဟန်) တို့ကို ရွေးချယ်နိုင်ပါသည်။',
   },
   {
-    title: 'ဘာသာပြန်သတင်း (မြန်မာ - အင်္ဂလိပ်)',
-    desc: 'မူရင်း မြန်မာသတင်းလင့်ခ်ကို ထည့်သွင်းပြီး နိုင်ငံတကာစံနှုန်းမီ အင်္ဂလိပ်သတင်းအဖြစ် ပြန်ဆိုရေးသားပေးပါသည်။',
-  },
-  {
-    title: 'အစီရင်ခံစာ သတင်းရေးသားခြင်း (Report Option)',
-    desc: 'ကုလသမဂ္ဂ (UN)၊ နိုင်ငံတကာအဖွဲ့အစည်းများနှင့် လွတ်လပ်သော သုတေသနအစီရင်ခံစာများ၊ ထုတ်ပြန်ချက်များကို ထည့်သွင်းပေးပါက အဓိကကိန်းဂဏန်းနှင့် ဇယားများပါဝင်သော သတင်းဆောင်းပါး ဖန်တီးပေးပါသည်။',
-  },
-  {
-    title: 'မဇ္ဈိမစံနှုန်း စာလုံးပေါင်းနှင့် သတ်ပုံစစ်ဆေးခြင်း',
-    desc: 'သတင်းရေးသားပြီးချိန်တွင် စာလုံးပေါင်းနှင့် သဒ္ဒါပြင်ဆင်မှု ခလုတ်ကို နှိပ်ပါက မဇ္ဈိမစံနှုန်းအတိုင်း စစ်ဆေးပြင်ဆင်၍ မူရင်းနှင့် နှိုင်းယှဉ်ပြသပေးပါသည်။',
+    title: '၄။ SEO News Titles, Bulletins, Hashtags & Safety',
+    desc: 'SEO ခေါင်းစဉ် ၅ မျိုးနှင့် News Bulletins များကို တိုက်ရိုက်ထုတ်ယူနိုင်ပြီး Long Form များတွင် Hashtag ၃ ခုနှင့် အကြမ်းဖက်/သတ်သေ/ကလေးသူငယ်ဆိုင်ရာ သတိပေးချက် (Disclaimers) များ ပါဝင်ပါသည်။',
   },
 ];
 
@@ -44,7 +36,6 @@ const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
       aria-labelledby="help-modal-title"
     >
       <div className="w-full max-w-3xl bg-white border border-stone-200 rounded-t-2xl sm:rounded-2xl shadow-xl flex flex-col max-h-[92vh] overflow-hidden animate-fade-in">
-        {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-stone-200 bg-stone-50">
           <div className="flex items-center gap-2">
             <BookOpen className="w-5 h-5 text-blue-700" />
@@ -62,15 +53,17 @@ const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
           </button>
         </div>
 
-        {/* Body */}
         <div className="p-6 space-y-6 overflow-y-auto font-sans text-stone-700">
           <p className="text-sm text-stone-800 leading-relaxed">
-            MZM News Writer V3 တွင် ပါရှိသော လုပ်ဆောင်ချက်များအလိုက် အသုံးပြုပုံနှင့် မဇ္ဈိမသတင်းခန်း စံသတ်မှတ်ချက်များ-
+            MZM News Writer တွင် ပါရှိသော လုပ်ဆောင်ချက်များအလိုက် အသုံးပြုပုံနှင့် မဇ္ဈိမသတင်းခန်း စံသတ်မှတ်ချက်များ-
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {HELP_MODULES.map((item) => (
-              <div key={item.title} className="p-4 bg-stone-50 rounded-xl border border-stone-200 space-y-1.5">
+              <div
+                key={item.title}
+                className="p-4 bg-stone-50 rounded-xl border border-stone-200 space-y-1.5"
+              >
                 <h4 className="font-bold text-stone-900 text-sm font-serif">{item.title}</h4>
                 <p className="text-xs text-stone-600 leading-relaxed">{item.desc}</p>
               </div>
@@ -80,7 +73,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
           <div className="p-4 bg-blue-50/60 border border-blue-200 rounded-xl space-y-2">
             <h4 className="font-bold text-blue-900 text-sm font-serif flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-blue-700" />
-              မဇ္ဈိမသတင်းခန်း အရေးအသား စံနှုန်း (House Style)
+              မဇ္ဈိမသတင်းခန်း အရေးအသား စံနှုန်း (House Style &amp; Ethics)
             </h4>
             <ul className="list-disc pl-5 text-xs text-stone-700 space-y-1.5 leading-relaxed">
               <li>
@@ -90,13 +83,12 @@ const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
                 <strong>အဖွဲ့အစည်းနှင့် ပါတီအတိုကောက်:</strong> ပထမဆုံးအကြိမ် ဖော်ပြရာတွင် မြန်မာအမည်အပြည့်အစုံနှင့် အင်္ဂလိပ်အတိုကောက်ကို တွဲဖက်ဖော်ပြသည် (ဥပမာ - ကရင်အမျိုးသားအစည်းအရုံး (KNU)၊ အမျိုးသားဒီမိုကရေစီအဖွဲ့ချုပ် (NLD))။
               </li>
               <li>
-                <strong>နိုင်ငံရေးဝေါဟာရနှင့် ကိန်းဂဏန်း:</strong> စစ်ကော်မရှင်တပ်/စစ်အုပ်စုတပ်၊ ကရင်နီပြည်နယ်၊ စာသားတွင် တစ်အစား &quot;တ&quot;၊ ၁ မှ ၉ အထိ စာသားဖြင့် ရေးသားပြီး ခေါင်းစဉ်တွင် ဂဏန်းဖြင့် ရေးသားသည်။
+                <strong>သတိပေးချက်နှင့် ကျင့်ဝတ်:</strong> အကြမ်းဖက်မှု၊ လူသတ်မှု၊ မိမိကိုယ်ကိုယ် အဆုံးစီရင်မှု (Suicide) နှင့် ကလေးသူငယ်ဆိုင်ရာ ထိခိုက်နစ်နာမှု သတင်းများတွင် သတိပေးချက် (Disclaimers) နှင့် အကာအကွယ်မူဝါဒများကို အလိုအလျောက် ထည့်သွင်းဖော်ပြသည်။
               </li>
             </ul>
           </div>
         </div>
 
-        {/* Footer */}
         <div className="flex justify-end px-6 py-4 border-t border-stone-200 bg-stone-50">
           <button
             type="button"

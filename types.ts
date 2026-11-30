@@ -1,34 +1,22 @@
-
 export enum InputMode {
-  FILE = 'FILE',
   URL = 'URL',
-  REPORT = 'REPORT',
-  TRANSLATE_EN_TO_MY = 'TRANSLATE_EN_TO_MY',
-  TRANSLATE_MY_TO_EN = 'TRANSLATE_MY_TO_EN',
-  TRANSLATE_TEXT = 'TRANSLATE_TEXT',
-}
-
-export enum ScriptLength {
-  STANDARD = 'STANDARD',
-  ONE_MINUTE = 'ONE_MINUTE',
-  FIVE_MINUTES = 'FIVE_MINUTES',
-  LONG_ARTICLE = 'LONG_ARTICLE',
-}
-
-export enum ScriptTone {
-  FORMAL = 'FORMAL',
-  FRIENDLY = 'FRIENDLY',
-  URGENT = 'URGENT',
-  INVESTIGATIVE = 'INVESTIGATIVE',
+  COPIED_TEXT = 'COPIED_TEXT',
 }
 
 export enum ScriptType {
-  BREAKING_NEWS = 'BREAKING_NEWS', // မြေပြင်သတင်းဦး (Spot / Breaking News)
-  NEWS_ARTICLE = 'NEWS_ARTICLE',   // သတင်းဆောင်းပါး (News Feature / Article)
-  EDITORIAL = 'EDITORIAL',         // အယ်ဒီတာ့အာဘော် (Editorial / Opinion)
-  INVESTIGATIVE = 'INVESTIGATIVE', // စုံစမ်းစစ်ဆေးမှု သတင်း (Investigative Report)
-  INTERVIEW = 'INTERVIEW',         // အင်တာဗျူး သတင်း (Interview Feature)
-  PRESS_RELEASE = 'PRESS_RELEASE', // သတင်းထုတ်ပြန်ချက် (Press Release)
+  NEWS_POST = 'NEWS_POST',
+  VIDEO_VOICEOVER = 'VIDEO_VOICEOVER',
+}
+
+export enum ContentStyleType {
+  TYPE_1_LITERAL = 'TYPE_1_LITERAL',
+  TYPE_2_MIZZIMA_REPORTING = 'TYPE_2_MIZZIMA_REPORTING',
+  TYPE_3_LIVE_EVENT = 'TYPE_3_LIVE_EVENT',
+}
+
+export enum OutputLengthMode {
+  STANDARD = 'STANDARD',
+  LONG_FORM = 'LONG_FORM',
 }
 
 export interface WebSource {
@@ -38,7 +26,6 @@ export interface WebSource {
 
 export interface GroundingChunk {
   web?: WebSource;
-  // Potentially other types of sources in the future
 }
 
 export interface SEOData {
@@ -47,35 +34,77 @@ export interface SEOData {
   metaDescription: string;
 }
 
-export interface ReportStatistic {
-  metric: string;
-  value: string;
-  detail: string;
+export interface GeneratedNewsTitleItem {
+  angle: string;
+  title: string;
+  seoFocus: string;
 }
 
-export interface ReportChartData {
+export interface NewsTitleGeneratorResult {
+  titles: GeneratedNewsTitleItem[];
+  primaryKeyword: string;
+  hashtags: string[];
+}
+
+export interface GeneratedNewsBulletinItem {
   label: string;
-  value: number;
-  unit?: string;
+  headline: string;
+  summary: string;
+}
+
+export interface NewsBulletinsGeneratorResult {
+  bulletins: GeneratedNewsBulletinItem[];
+  tickerLine: string;
+  hashtags: string[];
 }
 
 export interface GeneratedScriptResponse {
   script: string;
   sources?: GroundingChunk[];
   intermediateTranslation?: string;
-  fromCache?: boolean; // To indicate if the result was served from cache
+  fromCache?: boolean;
   seoData?: SEOData;
   category?: string;
-  statistics?: ReportStatistic[];
-  chartData?: ReportChartData[];
-  chartTitle?: string;
-  chartType?: string;
+  titlesResult?: NewsTitleGeneratorResult;
+  bulletinsResult?: NewsBulletinsGeneratorResult;
 }
 
-// Define a more specific type for candidate structure if needed for groundingMetadata
 export interface Candidate {
   groundingMetadata?: {
     groundingChunks?: GroundingChunk[];
   };
-  // other candidate properties
+}
+
+export type GlossaryCategory =
+  | 'နိုင်ငံရေး'
+  | 'ဂုဏ်ပုဒ်/အမည်'
+  | 'တိုင်းရင်းသား/ပါတီ'
+  | 'သတ်ပုံ/ဝေါဟာရ'
+  | 'အထွေထွေ';
+
+export interface BurmeseGlossaryEntry {
+  id: string;
+  burmeseTerm: string;
+  preferredUsage: string;
+  avoidUsage: string;
+  category: GlossaryCategory;
+  notes: string;
+  updatedAtIso: string;
+  updatedByEmail: string;
+}
+
+export interface EditorialGlossarySheet {
+  sheetTitle: string;
+  linkedExcelUrl: string;
+  linkedExcelName: string;
+  entries: BurmeseGlossaryEntry[];
+  updatedByUid: string;
+  updatedByEmail: string;
+}
+
+export interface AuthorizedEditorRecord {
+  email: string;
+  role: 'managing_editor' | 'editor';
+  displayName?: string;
+  addedByUid: string;
 }

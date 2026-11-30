@@ -6,17 +6,20 @@
       "type": "object",
       "properties": {
         "email": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 254
         },
         "credits": {
           "type": "integer"
         },
         "customApiKey": {
           "type": "string",
+          "maxLength": 256,
           "description": "User self-provided Gemini API key to avoid consuming system credits"
         },
         "lastDailyReset": {
           "type": "string",
+          "maxLength": 20,
           "description": "The date when credits were last reset (YYYY-MM-DD)"
         }
       },
@@ -24,12 +27,102 @@
         "email",
         "credits"
       ]
+    },
+    "AuthorizedEditor": {
+      "title": "AuthorizedEditor",
+      "description": "Selected editor account email granted access to the Mizzima Managing Editor Burmese glossary Excel sheet.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": ["managing_editor", "editor"]
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "addedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "email",
+        "role",
+        "addedByUid",
+        "createdAt"
+      ]
+    },
+    "EditorialGlossarySheet": {
+      "title": "EditorialGlossarySheet",
+      "description": "Excel-linked workbook storing Burmese words and phrases maintained by the Mizzima Managing Editor.",
+      "type": "object",
+      "properties": {
+        "sheetTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "linkedExcelUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "linkedExcelName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "entries": {
+          "type": "array",
+          "description": "List of Burmese glossary word and phrase entries (max 1000)"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedByEmail": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sheetTitle",
+        "linkedExcelUrl",
+        "linkedExcelName",
+        "entries",
+        "updatedByUid",
+        "updatedByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
     "users/{userId}": {
       "schema": "User",
       "description": "User profile collection holding auth context, credit counters, and custom Gemini API keys."
+    },
+    "authorized_editors/{editorEmail}": {
+      "schema": "AuthorizedEditor",
+      "description": "Allowlist of selected editor accounts permitted to view and edit the Burmese glossary Excel sheet."
+    },
+    "editorial_glossary/{sheetId}": {
+      "schema": "EditorialGlossarySheet",
+      "description": "Excel-linked Burmese words and phrases workbook managed by Mizzima Managing Editor and authorized accounts."
     }
   }
 }

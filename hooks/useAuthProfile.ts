@@ -15,6 +15,8 @@ import {
   getOrCreateUserProfile,
   updateUserApiKey,
   consumeSystemCredit,
+  checkSelectedEditorAccess,
+  sendVerificationEmailToCurrentUser,
   UserProfile,
   getLocalDateString,
 } from '../services/firebaseService';
@@ -31,6 +33,10 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
   const [isGoogleSigningIn, setIsGoogleSigningIn] = useState<boolean>(false);
   const [isSubmittingAuth, setIsSubmittingAuth] = useState<boolean>(false);
   const [isSavingKey, setIsSavingKey] = useState<boolean>(false);
+
+  const [isSelectedEditor, setIsSelectedEditor] = useState<boolean>(false);
+  const [isManagingEditor, setIsManagingEditor] = useState<boolean>(false);
+  const [needsEditorEmailVerification, setNeedsEditorEmailVerification] = useState<boolean>(false);
 
   const [authEmail, setAuthEmail] = useState<string>('');
   const [authPassword, setAuthPassword] = useState<string>('');
@@ -51,10 +57,16 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
       if (user) {
         setCurrentUser(user);
         try {
-          const profile = await getOrCreateUserProfile(user);
+          const [profile, access] = await Promise.all([
+            getOrCreateUserProfile(user),
+            checkSelectedEditorAccess(user),
+          ]);
           setUserProfile(profile);
           setTempApiKey(profile.customApiKey || '');
           setCustomApiKeyForGemini(profile.customApiKey?.trim() || undefined);
+          setIsSelectedEditor(access.isAuthorized);
+          setIsManagingEditor(access.isManagingEditor);
+          setNeedsEditorEmailVerification(access.needsEmailVerification);
         } catch (err) {
           console.error('Error creating/fetching user profile:', err);
           const fallbackProfile: UserProfile = {
@@ -65,11 +77,18 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
             lastDailyReset: getLocalDateString(),
           };
           setUserProfile(fallbackProfile);
+          const access = await checkSelectedEditorAccess(user);
+          setIsSelectedEditor(access.isAuthorized);
+          setIsManagingEditor(access.isManagingEditor);
+          setNeedsEditorEmailVerification(access.needsEmailVerification);
         }
       } else {
         setCurrentUser(null);
         setUserProfile(null);
         setCustomApiKeyForGemini(undefined);
+        setIsSelectedEditor(false);
+        setIsManagingEditor(false);
+        setNeedsEditorEmailVerification(false);
       }
       setAuthLoading(false);
     });
@@ -199,38 +218,45 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
     }
   }, [onSignOutReset, notify]);
 
-  const handleSaveApiKey = useCallback(
-    async (onSuccessClose?: () => void) => {
-      if (!currentUser) return;
-      setIsSavingKey(true);
-      const trimmed = tempApiKey.trim();
-      try {
-        await updateUserApiKey(currentUser.uid, trimmed);
-        if (userProfile) {
-          setUserProfile({ ...userProfile, customApiKey: trimmed });
-        }
-        setCustomApiKeyForGemini(trimmed || undefined);
-        onSuccessClose?.();
-        notify(
-          trimmed
-            ? 'ကိုယ်ပိုင် Gemini API Key ကို သိမ်းဆည်းပြီးပါပြီ။'
-            : 'ကိုယ်ပိုင် API Key ကို ဖယ်ရှားပြီး စနစ်အခမဲ့အကြိမ်ရေသို့ ပြန်ပြောင်းပြီးပါပြီ။',
-          'success'
-        );
-      } catch (err) {
-        console.error(err);
-        notify('ဆက်တင် သိမ်းဆည်းခြင်း မအောင်မြင်ပါ။ ထပ်မံကြိုးစားပါ။', 'error');
-      } finally {
-        setIsSavingKey(false);
+  const handleSaveApiKey = useCallback(async (): Promise<boolean> => {
+    if (!currentUser) return false;
+    setIsSavingKey(true);
+    const trimmed = tempApiKey.trim();
+    try {
+      await updateUserApiKey(currentUser.uid, trimmed);
+      if (userProfile) {
+        setUserProfile({ ...userProfile, customApiKey: trimmed });
       }
-    },
-    [currentUser, tempApiKey, userProfile, notify]
-  );
+      setCustomApiKeyForGemini(trimmed || undefined);
+      notify(
+        trimmed
+          ? 'ကိုယ်ပိုင် Gemini API Key ကို သိမ်းဆည်းပြီးပါပြီ။'
+          : 'ကိုယ်ပိုင် API Key ကို ဖယ်ရှားပြီး စနစ်အခမဲ့အကြိမ်ရေသို့ ပြန်ပြောင်းပြီးပါပြီ။',
+        'success'
+      );
+      return true;
+    } catch (err) {
+      console.error(err);
+      notify('ဆက်တင် သိမ်းဆည်းခြင်း မအောင်မြင်ပါ။ ထပ်မံကြိုးစားပါ။', 'error');
+      return false;
+    } finally {
+      setIsSavingKey(false);
+    }
+  }, [currentUser, tempApiKey, userProfile, notify]);
 
   const handleAgreePolicy = useCallback(() => {
     localStorage.setItem('mzm_ai_policy_agreed', 'true');
     setIsPolicyOpen(false);
   }, []);
+
+  const handleSendVerificationEmail = useCallback(async () => {
+    try {
+      await sendVerificationEmailToCurrentUser();
+      notify('အီးမေးလ်အတည်ပြုလင့်ခ် ပေးပို့ပြီးပါပြီ။ Inbox ကို စစ်ဆေးပါ။', 'success');
+    } catch (err: any) {
+      notify(err?.message || 'အတည်ပြုလင့်ခ် ပေးပို့ခြင်း မအောင်မြင်ပါ။', 'error');
+    }
+  }, [notify]);
 
   const executeWithCreditCheck = useCallback(
     async <T,>(actionFn: () => Promise<T>): Promise<T> => {
@@ -261,6 +287,9 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
     isGoogleSigningIn,
     isSubmittingAuth,
     isSavingKey,
+    isSelectedEditor,
+    isManagingEditor,
+    needsEditorEmailVerification,
     authEmail,
     setAuthEmail,
     authPassword,
@@ -283,6 +312,7 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
     handleSignOut,
     handleSaveApiKey,
     handleAgreePolicy,
+    handleSendVerificationEmail,
     executeWithCreditCheck,
   };
 }

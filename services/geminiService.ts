@@ -1,17 +1,19 @@
-
-
-import { 
-    SYSTEM_INSTRUCTION_TRANSLATOR_EN_TO_MY,
-    SYSTEM_INSTRUCTION_TRANSLATOR_MY_TO_EN,
-    SYSTEM_INSTRUCTION_AUTO_TRANSLATOR,
-    SYSTEM_INSTRUCTION_SCRIPT_WRITER_BURMESE,
-    SYSTEM_INSTRUCTION_SCRIPT_WRITER_ENGLISH,
-    SYSTEM_INSTRUCTION_REPORT_WRITER,
-    LANGUAGE_BURMESE, 
-    LANGUAGE_ENGLISH,
-    UI_STRINGS_MY
-} from '../constants'; 
-import { GeneratedScriptResponse, ScriptLength, ScriptTone, ScriptType } from '../types';
+import {
+  SYSTEM_INSTRUCTION_TRANSLATOR_EN_TO_MY,
+  SYSTEM_INSTRUCTION_SCRIPT_WRITER_BURMESE,
+  LANGUAGE_BURMESE,
+  UI_STRINGS_MY,
+} from '../constants';
+import {
+  BurmeseGlossaryEntry,
+  ContentStyleType,
+  GeneratedScriptResponse,
+  InputMode,
+  NewsBulletinsGeneratorResult,
+  NewsTitleGeneratorResult,
+  OutputLengthMode,
+  ScriptType,
+} from '../types';
 import { generateCacheKey, getFromCache, setInCache } from './cacheService';
 
 let activeCustomApiKey: string | undefined = undefined;
@@ -28,99 +30,96 @@ export const getHeaders = (): Record<string, string> => {
   return headers;
 };
 
-const getScriptLengthInstruction = (scriptLength: ScriptLength): string => {
-  switch (scriptLength) {
-    case ScriptLength.ONE_MINUTE:
-      return `The script should be concise, suitable for a 1-minute news broadcast (approximately 150-180 words).`;
-    case ScriptLength.FIVE_MINUTES:
-      return `The script should be detailed, suitable for a 5-minute news broadcast (approximately 750-900 words).`;
-    case ScriptLength.LONG_ARTICLE:
-      return `The script should be an in-depth long-form news article or feature story (minimum 1200 words). Provide detailed context, background, and expert analysis where the input information allows.`;
-    case ScriptLength.STANDARD:
+const formatCustomGlossaryPrompt = (entries?: BurmeseGlossaryEntry[]): string => {
+  if (!entries || entries.length === 0) return '';
+  const lines = entries.slice(0, 200).map((e) => {
+    const avoid = e.avoidUsage ? ` | Avoid: "${e.avoidUsage}"` : '';
+    const note = e.notes ? ` | Note: ${e.notes}` : '';
+    return `- "${e.burmeseTerm}" -> Standard Usage: "${e.preferredUsage}" [${e.category}]${avoid}${note}`;
+  });
+  return `\n[MIZZIMA MANAGING EDITOR CUSTOM BURMESE GLOSSARY — STRICTLY APPLY WHEN RELEVANT]\n${lines.join('\n')}`;
+};
+
+const containsMostlyBurmese = (text: string): boolean => {
+  const myanmarMatches = text.match(/[\u1000-\u109F]/g) || [];
+  const latinMatches = text.match(/[A-Za-z]/g) || [];
+  return myanmarMatches.length > latinMatches.length;
+};
+
+const getContentTypeInstruction = (contentType: ScriptType): string => {
+  if (contentType === ScriptType.VIDEO_VOICEOVER) {
+    return `CONTENT TYPE — VIDEO VOICE-OVER SCRIPT (Video News Reporting Script):
+Write a broadcast-ready spoken Burmese voice-over narration script tailored for video news reporting and anchor/VO delivery:
+1. Open with a sharp, compelling spoken hook summarizing the core event in natural broadcast rhythm.
+2. Use crisp, breathable spoken sentences that sound natural when read aloud by a video journalist—avoid dense multi-clause legalistic sentences or unreadable parenthetical clutter while keeping full Mizzima honorifics and required first-mention full organization names + acronyms.
+3. Structure paragraphs as smooth spoken narration segments (separated by double line breaks) without artificial stage labels like "VO:" or "Scene 1:" or Markdown symbols (*, #).`;
+  }
+
+  return `CONTENT TYPE — NEWS POST (Formal News Reporting Text):
+Write a formal, publication-ready Burmese News Post following standard Mizzima News Reporting and inverted-pyramid structure:
+1. Begin with a crisp, objective Mizzima headline (no trailing particles like '-တွင်'/'-သည်။', use digits for numbers, single quotes ' ' if quoting, never start with 'Why'/'ဘာကြောင့်လဲ').
+2. Follow immediately with an active-voice lead paragraph covering WHO, WHAT, WHEN, WHERE, and WHY with clear attribution.
+3. Organize supporting facts, verified quotes, casualty/impact figures, and context into clear formal journalistic paragraphs separated by double line breaks without Markdown symbols (*, #) or section labels.`;
+};
+
+const getContentStyleInstruction = (
+  contentStyle: ContentStyleType,
+  outputLength: OutputLengthMode
+): string => {
+  const longFormMandate =
+    outputLength === OutputLengthMode.LONG_FORM
+      ? `OUTPUT LENGTH — LONG FORM (Comprehensive In-Depth Coverage):
+- Produce comprehensive, thorough, multi-paragraph long-form coverage preserving all verified background, context, actor statements, and nuances present in the source (without inventing any outside facts).
+- MANDATORY 3 HASHTAGS: End the final line of your output with EXACTLY 3 relevant SEO hashtags separated by spaces (e.g., #MizzimaNews #Myanmar #မြန်မာသတင်း). Never output fewer or more than 3 hashtags.
+- MANDATORY SENSITIVE CONTENT DISCLAIMERS: Carefully inspect the source for ANY mention of violence, suicide/self-harm, murder/homicide, graphic violence, or cases involving children (child abuse, child casualties, child suicide). If ANY apply, you MUST place the appropriate Burmese "သတိပေးချက် - ..." ethical disclaimer at the VERY TOP of the output (before the headline/lead), protect child identities, and NEVER describe suicide methods or gratuitous gore.`
+      : `OUTPUT LENGTH — STANDARD:
+- Produce a crisp, well-paced standard newsroom length suitable for immediate publication or short broadcast delivery.
+- MANDATORY SENSITIVE CONTENT CHECK: If the source involves violence, suicide/self-harm, murder, graphic violence, or child harm/victimization, ALWAYS place a clear Burmese "သတိပေးချက် - ..." ethical disclaimer at the very top, protect child privacy, and avoid graphic suicide method details.`;
+
+  switch (contentStyle) {
+    case ContentStyleType.TYPE_1_LITERAL:
+      return `PROCESSING FORMAT — TYPE-1: LITERAL ENGLISH-TO-BURMESE TRANSLATION (No Misleading Meaning & Zero Fact Omission):
+- Translate the source English text literally and faithfully into accurate, grammatical ${LANGUAGE_BURMESE}.
+- STRICT RULE: Preserve EVERY single fact, number, date, location, attribution, direct quote, and qualifier from the original content—do NOT summarize away facts, distort intent, soften/exaggerate claims, or omit details.
+- Apply Mizzima House Style for Burmese personal honorifics on every mention, political terms ('စစ်ကော်မရှင်တပ်'/'စစ်အုပ်စုတပ်', 'ကရင်နီပြည်နယ်'), first-mention EAO/party expansions, 'တ' instead of 'တစ်', and decimal 'ဒသမ' formatting.
+${longFormMandate}`;
+
+    case ContentStyleType.TYPE_3_LIVE_EVENT:
+      return `PROCESSING FORMAT — TYPE-3: LIVE EVENT REPORTING STYLE (Natural Disasters & Major Events):
+- Write in urgent, clear, real-time LIVE Event Reporting style suited for Natural Disasters (earthquakes, cyclones, floods, landslides) and Major Events (breaking summits, mass displacement, clashes, emergency briefings).
+- Lead immediately with the active current status, affected location(s), confirmed casualty/damage figures (greater loss first), official or rescue agency alerts, and ongoing emergency developments.
+- Keep updates vivid, factual, strictly sourced, and immediately scannable for audiences following a developing crisis or major event—never invent unverified emergency numbers.
+${longFormMandate}`;
+
+    case ContentStyleType.TYPE_2_MIZZIMA_REPORTING:
     default:
-      return `The script length should be standard for a typical news report.`;
+      return `PROCESSING FORMAT — TYPE-2: MIZZIMA NEWS REPORTING FORMAT (Simplified & Audience-Friendly):
+- Recompose the translated/source material into polished Mizzima News Reporting format.
+- Simplify dense, bureaucratic, technical, legal, or diplomatic phrasing into clear, natural, easily understandable ${LANGUAGE_BURMESE} prose so general readers or viewers grasp the story effortlessly—while retaining 100% factual accuracy and Mizzima In-House Style compliance.
+${longFormMandate}`;
   }
 };
 
-const getScriptToneInstruction = (scriptTone: ScriptTone): string => {
-  switch (scriptTone) {
-    case ScriptTone.FORMAL:
-      return `The narration tone of the script should be formal and objective.`;
-    case ScriptTone.FRIENDLY:
-      return `The narration tone of the script should be friendly and engaging.`;
-    case ScriptTone.URGENT:
-      return `The narration tone of the script should be urgent and impactful.`;
-    case ScriptTone.INVESTIGATIVE:
-      return `The narration tone of the script should be investigative and insightful.`;
-    default:
-      return `The narration tone of the script should be realistic and suitable for general news reporting.`;
+export const fetchAndCleanUrlContent = async (url: string): Promise<string> => {
+  const response = await fetch('/api/scrape-url', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+  });
+  if (!response.ok) {
+    const err = await response.json();
+    throw new Error(err.error || UI_STRINGS_MY.ERROR_URL_FETCH_CLEAN);
   }
-};
-
-const getScriptTypeInstruction = (scriptType: ScriptType): string => {
-  switch (scriptType) {
-    case ScriptType.BREAKING_NEWS:
-      return `The script is intended as Spot/Breaking News (မြေပြင်သတင်းဦး). Your role is to write with extreme immediacy and impact.
-1. Highlight the most crucial active event in the very first sentence.
-2. Keep sentences short, active, and punchy.
-3. Include known casualties, location, source validation, and current ongoing active relief or security updates.
-4. Do NOT use markdown symbols (*, #). Just provide flowing, immediate paragraphs separated by double line breaks.`;
-    
-    case ScriptType.NEWS_ARTICLE:
-      return `The script is intended as a News Feature or Article (သတင်းဆောင်းပါး). Your role is to write a well-rounded narrative in inverted pyramid format.
-1. Start with an engaging lead outlining WHO, WHAT, WHEN, WHERE, and WHY.
-2. Provide background context, key quotes, or developments in succeeding paragraphs.
-3. Flow naturally with zero internal structural headers. Use double line breaks between paragraphs.`;
-
-    case ScriptType.EDITORIAL:
-      return `The script is intended as an Editorial/Opinion column (အယ်ဒီတာ့အာဘော်). Your role is to act as the chief editor, delivering an analytical or stance-driven commentary on current events.
-1. Identify the core societal or political issue early on.
-2. Formulate a reasoned perspective, balancing empirical critique with constructive alternative approaches.
-3. Write with high-level editorial authority, intellectual vocabulary, and professional poise.`;
-
-    case ScriptType.INVESTIGATIVE:
-      return `The script is intended as an Investigative Report (စုံစမ်းစစ်ဆေးမှု သတင်း). Your role is to build a deeply detailed, evidence-backed journalistic investigation.
-1. Put key evidence, public records, or local witness accounts at the center.
-2. Detail underlying systemic failures, connections, or discrepancies.
-3. Use objective, forensic vocabulary to analyze claims. Maintain strict factual accuracy.`;
-
-    case ScriptType.INTERVIEW:
-      return `The script is intended as an Interview Feature (အင်တာဗျူး သတင်း). Your role is to structure responses into a highly coherent, professional narrative.
-1. Introduce the speaker/interviewee and their expertise or relevance.
-2. Synthesize critical quotes and dialogue interactions to preserve voice and professional intent.
-3. Maintain fluid narrative pacing, framing their stances objectively.`;
-
-    case ScriptType.PRESS_RELEASE:
-      return `The script is intended as a formal Press Release (သတင်းထုတ်ပြန်ချက်). Your role is to act as a public relations professional or press officer.
-1. Start with a clear headline.
-2. Include a dateline (e.g., "[CITY, NATION] — [Date]").
-3. Present strong official announcements, objectives, and boilerplate media references. Use double line breaks between paragraphs.`;
-
-    default:
-      return `The script should be formatted as a professional and readable news article in ${LANGUAGE_BURMESE}. Provide a concise and compelling headline first, followed by the article content in a professional narrative flow without using explicit labels. Use double line breaks between paragraphs. Do NOT use Markdown formatting (* or #).`;
-  }
-};
-
-const fetchAndCleanUrlContent = async (url: string): Promise<string> => {
-    const response = await fetch('/api/scrape-url', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url })
-    });
-    if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || UI_STRINGS_MY.ERROR_URL_FETCH_CLEAN);
-    }
-    const data = await response.json();
-    return (data.title ? data.title + "\n\n" : "") + data.content;
+  const data = await response.json();
+  return (data.title ? data.title + '\n\n' : '') + data.content;
 };
 
 const generateScriptInternal = async (
   prompt: string,
   useSearchGrounding: boolean = false,
-  systemInstruction: string = SYSTEM_INSTRUCTION_SCRIPT_WRITER_BURMESE,
+  systemInstruction: string = SYSTEM_INSTRUCTION_SCRIPT_WRITER_BURMESE
 ): Promise<GeneratedScriptResponse> => {
-  const cachePayload = { prompt, useSearchGrounding, systemInstruction, styleVersion: 'mizzima-v3' };
+  const cachePayload = { prompt, useSearchGrounding, systemInstruction, styleVersion: 'mizzima-v5' };
   const cacheKey = await generateCacheKey(cachePayload);
   const cached = getFromCache<GeneratedScriptResponse>(cacheKey);
   if (cached) {
@@ -128,14 +127,14 @@ const generateScriptInternal = async (
   }
 
   const response = await fetch('/api/generate-script', {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify({ prompt, useSearchGrounding, systemInstruction })
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ prompt, useSearchGrounding, systemInstruction }),
   });
-  
+
   if (!response.ok) {
-      const err = await response.json();
-      throw new Error(err.error || UI_STRINGS_MY.ERROR_GENERATING_SCRIPT);
+    const err = await response.json();
+    throw new Error(err.error || UI_STRINGS_MY.ERROR_GENERATING_SCRIPT);
   }
 
   const result = await response.json();
@@ -143,157 +142,161 @@ const generateScriptInternal = async (
   return result;
 };
 
-export const generateScriptFromFileContent = async (
-  fileText: string, 
-  scriptLength: ScriptLength,
-  scriptTone: ScriptTone,
-  scriptType: ScriptType
-): Promise<GeneratedScriptResponse> => {
-  const lengthInstruction = getScriptLengthInstruction(scriptLength);
-  const toneInstruction = getScriptToneInstruction(scriptTone);
-  const typeInstruction = getScriptTypeInstruction(scriptType);
-  const prompt = `You are tasked with transforming raw text content extracted from a user-uploaded document (which may contain messy line break patterns, tables, transcripts, or unformatted notes) into a professional, highly readable news script.
-Analyze the extracted text, filter out irrelevant file scaffolding (such as page numbers, file metadata, or system headers), and identify the central newsworthy topic.
-Based *only* on the provided information, generate a beautifully crafted news story in ${LANGUAGE_BURMESE}.
-
-User Extracted File Content:
-\"\"\"
-${fileText}
-\"\"\"
-
-Directives:
-1. ${lengthInstruction}
-2. ${toneInstruction}
-3. ${typeInstruction}
-4. Reorganize any disjointed raw details into a standard journalistic pyramid (most critical hook first, followed by key evidence, quotes, and background).
-5. Translate tables or raw lists into fully cohesive, fluid literary Burmese prose.
-6. Absolutely forbid inventing or hallucinating any facts, names, dates, or numbers not present in the source text.
-7. Strictly follow Mizzima House-style: keep full honorifics ('ဦး', 'ဒေါ်', 'ကို', 'မ', ranks) on EVERY mention of Burmese names; write full Burmese name + English acronym in parentheses on FIRST mention for ethnic groups/EAOs/political parties; use Mizzima political terms ('စစ်ကော်မရှင်တပ်'/'စစ်အုပ်စုတပ်', 'ကရင်နီပြည်နယ်', etc.); write 'တ' instead of 'တစ်'.
-8. Focus on producing a polished title and clean paragraphs with double line-breaks (no Markdown symbols or structural labels).`;
-  return generateScriptInternal(prompt, false, SYSTEM_INSTRUCTION_SCRIPT_WRITER_BURMESE);
-};
-
-export const generateScriptFromUrl = async (
-  url: string, 
-  scriptLength: ScriptLength,
-  scriptTone: ScriptTone,
-  scriptType: ScriptType
-): Promise<GeneratedScriptResponse> => {
-  const fetchedContent = await fetchAndCleanUrlContent(url);
-  const lengthInstruction = getScriptLengthInstruction(scriptLength);
-  const toneInstruction = getScriptToneInstruction(scriptTone);
-  const typeInstruction = getScriptTypeInstruction(scriptType);
-  const prompt = `The following text was extracted from the URL: ${url}. Based *only* on this information, generate a professional news script in ${LANGUAGE_BURMESE}.
-${lengthInstruction} ${toneInstruction} ${typeInstruction}
-The script must strictly summarize the provided text and not introduce any new facts.
-Strictly adhere to Mizzima House-style: keep full personal honorifics on EVERY mention, write full Burmese name + English acronym on FIRST mention for ethnic groups/EAOs/political parties, use Mizzima political terms ('စစ်ကော်မရှင်တပ်'/'စစ်အုပ်စုတပ်', 'ကရင်နီပြည်နယ်'), and apply Mizzima number/spelling rules ('တ' instead of 'တစ်', 'ဒသမ' for decimals).
-Focus on producing the news script body and titles with Burmese native writing style.
-
-Extracted Content:
-"""
-${fetchedContent}
-"""`;
-  return generateScriptInternal(prompt, false, SYSTEM_INSTRUCTION_SCRIPT_WRITER_BURMESE);
-};
-
-export const generateScriptFromReport = async (
-  reportText: string,
-  scriptLength: ScriptLength,
-  scriptTone: ScriptTone,
-  scriptType: ScriptType,
-  targetLanguage: 'Burmese' | 'English' = 'Burmese'
-): Promise<GeneratedScriptResponse> => {
-  const lengthInstruction = getScriptLengthInstruction(scriptLength);
-  const toneInstruction = getScriptToneInstruction(scriptTone);
-  const typeInstruction = getScriptTypeInstruction(scriptType);
-
-  const systemInstruction = targetLanguage === 'English'
-    ? SYSTEM_INSTRUCTION_SCRIPT_WRITER_ENGLISH
-    : SYSTEM_INSTRUCTION_REPORT_WRITER;
-
-  const prompt = `The following is an official news report, census data, research journal, UN report, human rights briefing, or institutional press release.
-Based on this raw content, generate an elite, premium news story written cleanly in ${targetLanguage === 'English' ? 'English' : LANGUAGE_BURMESE}.
-
-User Report/Document Text:
-\"\"\"
-${reportText}
-\"\"\"
-
-Instructions and Style Guides:
-1. ${lengthInstruction}
-2. ${toneInstruction}
-3. ${typeInstruction}
-4. Write a compelling, objective title at the start of the script.
-5. Identify the source institution (UNHCR, WHO, UNOCHA, etc.) in the lead.
-6. Strictly enforce Mizzima House-style: retain full personal honorifics on every mention, spell out full organization/ethnic group/political party name + English acronym on first mention, and use consistent Mizzima political terms.
-7. Extract key metrics, rates, comparisons, or dates to represent in the 'statistics' and 'chartData' JSON structures. Translate any chart labels or titles to the output language (${targetLanguage === 'English' ? 'English' : LANGUAGE_BURMESE}).
-8. Maintain absolute, uncompromising factual conformity with the original document. Do not extrapolate, assume, or insert external facts.`;
-
-  const cachePayload = { prompt, purpose: 'report-news-v3-mizzima', targetLanguage, scriptLength, scriptTone, scriptType };
+const translateEnglishToLiteralBurmese = async (
+  englishText: string,
+  customGlossary?: BurmeseGlossaryEntry[]
+): Promise<string> => {
+  const glossaryBlock = formatCustomGlossaryPrompt(customGlossary);
+  const cachePayload = { englishText, glossaryBlock, purpose: 'literal-en-my-v5' };
   const cacheKey = await generateCacheKey(cachePayload);
-  const cached = getFromCache<GeneratedScriptResponse>(cacheKey);
-  if (cached) {
-    return { ...cached, fromCache: true };
-  }
+  const cached = getFromCache<string>(cacheKey);
+  if (cached) return cached;
 
-  const response = await fetch('/api/generate-report-news', {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify({ prompt, systemInstruction })
+  const response = await fetch('/api/translate', {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({
+      text: `Translate the following English content literally into Burmese without omitting any facts or distorting any meaning:\n\n"""\n${englishText}\n"""`,
+      systemInstruction: `${SYSTEM_INSTRUCTION_TRANSLATOR_EN_TO_MY}${glossaryBlock}`,
+    }),
   });
-  
   if (!response.ok) {
-      const err = await response.json();
-      throw new Error(err.error || UI_STRINGS_MY.ERROR_GENERATING_SCRIPT);
+    const err = await response.json();
+    throw new Error(err.error || UI_STRINGS_MY.ERROR_TRANSLATING_CONTENT);
+  }
+  const data = await response.json();
+  setInCache(cacheKey, data.translatedText);
+  return data.translatedText;
+};
+
+export const generateNewsContent = async (params: {
+  inputMode: InputMode;
+  sourceValue: string;
+  contentType: ScriptType;
+  contentStyle: ContentStyleType;
+  outputLength: OutputLengthMode;
+  customGlossary?: BurmeseGlossaryEntry[];
+}): Promise<GeneratedScriptResponse> => {
+  const { inputMode, sourceValue, contentType, contentStyle, outputLength, customGlossary } = params;
+  const rawSourceText =
+    inputMode === InputMode.URL ? await fetchAndCleanUrlContent(sourceValue) : sourceValue.trim();
+
+  const isSourceBurmese = containsMostlyBurmese(rawSourceText);
+  let referenceLiteralTranslation: string | undefined = undefined;
+
+  if (!isSourceBurmese) {
+    referenceLiteralTranslation = await translateEnglishToLiteralBurmese(rawSourceText, customGlossary);
   }
 
-  const result = await response.json();
-  setInCache(cacheKey, result);
-  return result;
-};
+  const glossaryBlock = formatCustomGlossaryPrompt(customGlossary);
+  const contentTypeInstr = getContentTypeInstruction(contentType);
+  const contentStyleInstr = getContentStyleInstruction(contentStyle, outputLength);
 
-const translateToBurmese = async (englishText: string): Promise<string> => {
-    const response = await fetch('/api/translate', {
-        method: 'POST',
-        headers: getHeaders(),
-        body: JSON.stringify({ text: englishText, systemInstruction: SYSTEM_INSTRUCTION_TRANSLATOR_EN_TO_MY })
-    });
-    if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || UI_STRINGS_MY.ERROR_TRANSLATING_CONTENT);
+  // If Type-1 literal translation AND English source AND News Post & Standard/Long Form:
+  // Generate polished output grounded in BOTH original English and literal Burmese translation so zero facts are lost.
+  const prompt = `Produce the requested ${LANGUAGE_BURMESE} newsroom output strictly from the provided source content below.
+
+${contentTypeInstr}
+
+${contentStyleInstr}
+
+${
+  !isSourceBurmese
+    ? `Original English Source Text:\n"""\n${rawSourceText}\n"""\n\nFaithful Literal Burmese Translation (Reference):\n"""\n${referenceLiteralTranslation}\n"""`
+    : `Original Burmese Source Text:\n"""\n${rawSourceText}\n"""`
+}`;
+
+  const scriptResponse = await generateScriptInternal(
+    prompt,
+    false,
+    `${SYSTEM_INSTRUCTION_SCRIPT_WRITER_BURMESE}${glossaryBlock}`
+  );
+
+  let finalScript = scriptResponse.script;
+
+  if (inputMode === InputMode.URL) {
+    try {
+      const urlObj = new URL(sourceValue);
+      const mediaName = urlObj.hostname.replace(/^www\./, '');
+      finalScript += `\n\n---\n${UI_STRINGS_MY.ORIGINAL_SOURCE_LABEL}: ${mediaName}`;
+    } catch {
+      // Ignore malformed hostname formatting
     }
-    const data = await response.json();
-    return data.translatedText;
+  }
+
+  return {
+    script: finalScript,
+    intermediateTranslation: referenceLiteralTranslation,
+    sources: scriptResponse.sources,
+    fromCache: scriptResponse.fromCache,
+  };
 };
 
-const translateToEnglish = async (burmeseText: string): Promise<string> => {
-    const response = await fetch('/api/translate', {
-        method: 'POST',
-        headers: getHeaders(),
-        body: JSON.stringify({ text: burmeseText, systemInstruction: SYSTEM_INSTRUCTION_TRANSLATOR_MY_TO_EN })
-    });
-    if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || UI_STRINGS_MY.ERROR_TRANSLATING_CONTENT);
-    }
-    const data = await response.json();
-    return data.translatedText;
+export const resolveContentForSeoTools = async (
+  inputMode: InputMode,
+  sourceValue: string,
+  generatedScript?: string | null
+): Promise<string> => {
+  if (generatedScript && generatedScript.trim().length > 0) {
+    return generatedScript.split(/\n\n---\n/)[0];
+  }
+  if (inputMode === InputMode.URL) {
+    return await fetchAndCleanUrlContent(sourceValue);
+  }
+  return sourceValue.trim();
 };
 
-export const translatePastedText = async (text: string): Promise<GeneratedScriptResponse> => {
-    const response = await fetch('/api/translate', {
-        method: 'POST',
-        headers: getHeaders(),
-        body: JSON.stringify({ text, systemInstruction: SYSTEM_INSTRUCTION_AUTO_TRANSLATOR })
-    });
-    if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || UI_STRINGS_MY.ERROR_TRANSLATING_CONTENT);
-    }
-    const data = await response.json();
-    return { script: data.translatedText };
+export const generateNewsTitles = async (
+  contentText: string,
+  customGlossary?: BurmeseGlossaryEntry[]
+): Promise<NewsTitleGeneratorResult> => {
+  const customRulesText = formatCustomGlossaryPrompt(customGlossary);
+  const cachePayload = { contentText, customRulesText, purpose: 'titles-v5' };
+  const cacheKey = await generateCacheKey(cachePayload);
+  const cached = getFromCache<NewsTitleGeneratorResult>(cacheKey);
+  if (cached) return cached;
+
+  const response = await fetch('/api/generate-titles', {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ content: contentText, customRulesText }),
+  });
+
+  if (!response.ok) {
+    const err = await response.json();
+    throw new Error(err.error || 'SEO News Titles generation failed');
+  }
+
+  const data = await response.json();
+  setInCache(cacheKey, data.titlesResult);
+  return data.titlesResult;
 };
 
+export const generateNewsBulletins = async (
+  contentText: string,
+  customGlossary?: BurmeseGlossaryEntry[]
+): Promise<NewsBulletinsGeneratorResult> => {
+  const customRulesText = formatCustomGlossaryPrompt(customGlossary);
+  const cachePayload = { contentText, customRulesText, purpose: 'bulletins-v5' };
+  const cacheKey = await generateCacheKey(cachePayload);
+  const cached = getFromCache<NewsBulletinsGeneratorResult>(cacheKey);
+  if (cached) return cached;
+
+  const response = await fetch('/api/generate-bulletins', {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ content: contentText, customRulesText }),
+  });
+
+  if (!response.ok) {
+    const err = await response.json();
+    throw new Error(err.error || 'SEO News Bulletins generation failed');
+  }
+
+  const data = await response.json();
+  setInCache(cacheKey, data.bulletinsResult);
+  return data.bulletinsResult;
+};
 
 export const extractKeywords = async (scriptText: string): Promise<string[]> => {
   const prompt = `Based on the following news script in ${LANGUAGE_BURMESE}, generate exactly 3 relevant keywords in ${LANGUAGE_BURMESE}. List only the keywords, separated by commas.
@@ -304,133 +307,48 @@ ${scriptText}
 """
 
 Keywords:`;
-  
+
   const response = await fetch('/api/generate-script', {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify({ prompt, systemInstruction: `You are an AI assistant that extracts relevant keywords from text. Respond only with the keywords.` })
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({
+      prompt,
+      systemInstruction: `You are an AI assistant that extracts relevant keywords from text. Respond only with the keywords.`,
+    }),
   });
-  
+
   if (!response.ok) return [];
   const data = await response.json();
   const keywordsText = data.script;
   if (!keywordsText) return [];
-  return keywordsText.split(',').map((kw: string) => kw.trim()).filter((kw: string) => kw.length > 0).slice(0, 3);
-}
-
-export const performEnToMyTranslationAndScriptGeneration = async (
-  englishUrl: string,
-  scriptLength: ScriptLength,
-  scriptTone: ScriptTone,
-  scriptType: ScriptType
-): Promise<GeneratedScriptResponse> => {
-  const fetchedEnglishContent = await fetchAndCleanUrlContent(englishUrl);
-  const translatedContent = await translateToBurmese(fetchedEnglishContent);
-
-  const lengthInstruction = getScriptLengthInstruction(scriptLength);
-  const toneInstruction = getScriptToneInstruction(scriptTone);
-  const typeInstruction = getScriptTypeInstruction(scriptType);
-
-  const promptForScript = `The following ${LANGUAGE_BURMESE} text is a translation from an English news source. Based *only* on this translated information, **restructure and format it into a professional news script** in ${LANGUAGE_BURMESE}.
-${lengthInstruction} ${toneInstruction} ${typeInstruction}
-The script must strictly summarize and adapt the provided translated text into a news format. Do not invent new facts.
-Strictly enforce Mizzima House-style: keep full personal honorifics on EVERY mention, write full Burmese name + English acronym on FIRST mention for ethnic groups/EAOs/political parties, use Mizzima political terms ('စစ်ကော်မရှင်တပ်'/'စစ်အုပ်စုတပ်', 'ကရင်နီပြည်နယ်'), and apply Mizzima number/spelling rules ('တ' instead of 'တစ်', 'ဒသမ' for decimals).
-Focus on producing the news script body and titles with a professional Burmese news writing style.
-
-Translated ${LANGUAGE_BURMESE} Content:
-"""
-${translatedContent}
-"""`;
-
-  const scriptResponse = await generateScriptInternal(promptForScript, false, SYSTEM_INSTRUCTION_SCRIPT_WRITER_BURMESE);
-  
-  let finalScriptText = scriptResponse.script;
-  let mediaName = "Unknown Source";
-  try {
-      const urlObj = new URL(englishUrl);
-      mediaName = urlObj.hostname.replace(/^www\./, '');
-  } catch (e) {
-      console.warn("Could not parse English URL for media name:", englishUrl);
-  }
-  
-  const keywords = await extractKeywords(scriptResponse.script.substring(0, 1500)); 
-
-  const additionalInfo = [
-    `${UI_STRINGS_MY.ORIGINAL_SOURCE_LABEL}: ${mediaName}`,
-    ...(keywords.length > 0 ? [`${UI_STRINGS_MY.KEYWORDS_LABEL}: ${keywords.join(', ')}`] : [])
-  ];
-  
-  finalScriptText += `\n\n---\n${additionalInfo.join('\n')}`;
-
-  return {
-    script: finalScriptText,
-    intermediateTranslation: translatedContent,
-    sources: scriptResponse.sources,
-    fromCache: scriptResponse.fromCache,
-  };
+  return keywordsText
+    .split(',')
+    .map((kw: string) => kw.trim())
+    .filter((kw: string) => kw.length > 0)
+    .slice(0, 3);
 };
 
-export const performMyToEnTranslationAndScriptGeneration = async (
-  burmeseUrl: string,
-  scriptLength: ScriptLength,
-  scriptTone: ScriptTone,
-  scriptType: ScriptType 
-): Promise<GeneratedScriptResponse> => {
-  const fetchedBurmeseContent = await fetchAndCleanUrlContent(burmeseUrl);
-  const translatedContent = await translateToEnglish(fetchedBurmeseContent);
-
-  const lengthInstruction = getScriptLengthInstruction(scriptLength);
-  const toneInstruction = getScriptToneInstruction(scriptTone);
-  
-  const promptForScript = `The following ${LANGUAGE_ENGLISH} text is a translation from a Burmese news source. Based *only* on this translated information, **restructure and format it into a professional news script** in ${LANGUAGE_ENGLISH}.
-${lengthInstruction} ${toneInstruction}
-Strictly enforce Mizzima English House-style: retain Burmese honorifics ('U', 'Daw', 'Ko', 'Ma', ranks) on EVERY mention, write full organization/ethnic group/political party name + English acronym on FIRST mention, and use Mizzima political terminology ('the military junta', 'junta forces', 'Karenni State').
-The script must strictly summarize and adapt the provided translated text into a news format. Do not invent new facts.
-
-Translated ${LANGUAGE_ENGLISH} Content:
-"""
-${translatedContent}
-"""`;
-
-  const scriptResponse = await generateScriptInternal(promptForScript, false, SYSTEM_INSTRUCTION_SCRIPT_WRITER_ENGLISH);
-  
-  let finalScriptText = scriptResponse.script;
-  let mediaName = "Unknown Source";
-  try {
-      const urlObj = new URL(burmeseUrl);
-      mediaName = urlObj.hostname.replace(/^www\./, '');
-  } catch (e) {
-      console.warn("Could not parse Burmese URL for media name:", burmeseUrl);
-  }
-  
-  const additionalInfo = `Original Source: ${mediaName}`;
-  finalScriptText += `\n\n---\n${additionalInfo}`;
-
-  return {
-    script: finalScriptText,
-    intermediateTranslation: translatedContent,
-    fromCache: scriptResponse.fromCache,
-  };
-};
-
-
-export const proofreadScript = async (originalScript: string): Promise<string> => { 
-  const cachePayload = { originalScript, purpose: 'proofread-mizzima-v3' };
+export const proofreadScript = async (
+  originalScript: string,
+  customGlossary?: BurmeseGlossaryEntry[]
+): Promise<string> => {
+  const customRulesText = formatCustomGlossaryPrompt(customGlossary);
+  const cachePayload = { originalScript, customRulesText, purpose: 'proofread-mizzima-v5' };
   const cacheKey = await generateCacheKey(cachePayload);
   const cached = getFromCache<string>(cacheKey);
   if (cached) {
-      return cached;
+    return cached;
   }
 
   const response = await fetch('/api/proofread', {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify({ script: originalScript })
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ script: originalScript, customRulesText }),
   });
 
   if (!response.ok) {
-      const err = await response.json();
-      throw new Error(err.error || UI_STRINGS_MY.ERROR_PROOFREADING_SCRIPT);
+    const err = await response.json();
+    throw new Error(err.error || UI_STRINGS_MY.ERROR_PROOFREADING_SCRIPT);
   }
 
   const data = await response.json();
@@ -438,23 +356,25 @@ export const proofreadScript = async (originalScript: string): Promise<string> =
   return data.editedScript;
 };
 
-export const generateSEOMetadata = async (scriptText: string): Promise<GeneratedScriptResponse['seoData']> => {
-  const cachePayload = { scriptText, purpose: 'seo' };
+export const generateSEOMetadata = async (
+  scriptText: string
+): Promise<GeneratedScriptResponse['seoData']> => {
+  const cachePayload = { scriptText, purpose: 'seo-v5' };
   const cacheKey = await generateCacheKey(cachePayload);
   const cached = getFromCache<GeneratedScriptResponse['seoData']>(cacheKey);
   if (cached) {
-      return cached;
+    return cached;
   }
 
   const response = await fetch('/api/generate-seo', {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify({ script: scriptText })
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ script: scriptText }),
   });
 
   if (!response.ok) {
-      const err = await response.json();
-      throw new Error(err.error || "SEO generation failed");
+    const err = await response.json();
+    throw new Error(err.error || 'SEO generation failed');
   }
 
   const data = await response.json();
@@ -463,25 +383,25 @@ export const generateSEOMetadata = async (scriptText: string): Promise<Generated
 };
 
 export const categorizeNews = async (scriptText: string): Promise<string> => {
-    const cachePayload = { scriptText, purpose: 'categorization' };
-    const cacheKey = await generateCacheKey(cachePayload);
-    const cached = getFromCache<string>(cacheKey);
-    if (cached) {
-        return cached;
-    }
+  const cachePayload = { scriptText, purpose: 'categorization-v5' };
+  const cacheKey = await generateCacheKey(cachePayload);
+  const cached = getFromCache<string>(cacheKey);
+  if (cached) {
+    return cached;
+  }
 
-    const response = await fetch('/api/categorize-news', {
-        method: 'POST',
-        headers: getHeaders(),
-        body: JSON.stringify({ script: scriptText })
-    });
+  const response = await fetch('/api/categorize-news', {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ script: scriptText }),
+  });
 
-    if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || "Categorization failed");
-    }
+  if (!response.ok) {
+    const err = await response.json();
+    throw new Error(err.error || 'Categorization failed');
+  }
 
-    const data = await response.json();
-    setInCache(cacheKey, data.category);
-    return data.category;
+  const data = await response.json();
+  setInCache(cacheKey, data.category);
+  return data.category;
 };

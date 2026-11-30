@@ -1,14 +1,17 @@
 import React, { useState, useCallback } from 'react';
 import { motion } from 'motion/react';
+import { ShieldAlert, MailCheck } from 'lucide-react';
 import { InputMode } from './types';
 import { UI_STRINGS_MY } from './constants';
 import { useAuthProfile } from './hooks/useAuthProfile';
 import { useNewsGeneration } from './hooks/useNewsGeneration';
+import { useEditorGlossary } from './hooks/useEditorGlossary';
 import TopNavBar from './components/TopNavBar';
 import AuthView from './components/AuthView';
 import DisclaimerMessage from './components/DisclaimerMessage';
 import WorkspaceDeck from './components/WorkspaceDeck';
 import OutputSection from './components/OutputSection';
+import EditorGlossarySheet from './components/EditorGlossarySheet';
 import SettingsModal from './components/SettingsModal';
 import HelpModal from './components/HelpModal';
 import PolicyModal from './components/PolicyModal';
@@ -17,20 +20,17 @@ import LoadingSpinner from './components/LoadingSpinner';
 import ToastBanner, { ToastState } from './components/ToastBanner';
 
 const MODE_TO_TIP_TAB: Record<InputMode, ModuleTipType> = {
-  [InputMode.FILE]: 'file',
   [InputMode.URL]: 'url',
-  [InputMode.REPORT]: 'report',
-  [InputMode.TRANSLATE_EN_TO_MY]: 'en2my',
-  [InputMode.TRANSLATE_MY_TO_EN]: 'my2en',
-  [InputMode.TRANSLATE_TEXT]: 'text',
+  [InputMode.COPIED_TEXT]: 'text',
 };
 
 const App: React.FC = () => {
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [activeView, setActiveView] = useState<'newsroom' | 'glossary'>('newsroom');
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
   const [isTipsOpen, setIsTipsOpen] = useState<boolean>(false);
-  const [tipsActiveTab, setTipsActiveTab] = useState<ModuleTipType>('file');
+  const [tipsActiveTab, setTipsActiveTab] = useState<ModuleTipType>('url');
 
   const notify = useCallback((message: string, type: 'success' | 'error' | 'info' = 'info') => {
     setToast({ message, type });
@@ -39,12 +39,25 @@ const App: React.FC = () => {
     }, 4500);
   }, []);
 
-  const authProfile = useAuthProfile(notify);
+  const authProfile = useAuthProfile(notify, () => setActiveView('newsroom'));
+
+  const glossary = useEditorGlossary({
+    currentUser: authProfile.currentUser,
+    isSelectedEditor: authProfile.isSelectedEditor,
+    isManagingEditor: authProfile.isManagingEditor,
+    notify,
+  });
+
   const newsGen = useNewsGeneration({
     executeWithCreditCheck: authProfile.executeWithCreditCheck,
     userProfile: authProfile.userProfile,
     notify,
+    customGlossary: authProfile.isSelectedEditor ? glossary.sheet.entries : undefined,
   });
+
+  const effectiveView: 'newsroom' | 'glossary' = authProfile.isSelectedEditor
+    ? activeView
+    : 'newsroom';
 
   const handleOpenTips = useCallback((tab: ModuleTipType) => {
     setTipsActiveTab(tab);
@@ -52,7 +65,7 @@ const App: React.FC = () => {
   }, []);
 
   const handleOpenActiveModuleTips = useCallback(() => {
-    handleOpenTips(MODE_TO_TIP_TAB[newsGen.selectedInputMode] || 'file');
+    handleOpenTips(MODE_TO_TIP_TAB[newsGen.selectedInputMode] || 'url');
   }, [handleOpenTips, newsGen.selectedInputMode]);
 
   const handleSaveApiKeyAndClose = useCallback(async () => {
@@ -107,6 +120,9 @@ const App: React.FC = () => {
       <TopNavBar
         userEmail={authProfile.currentUser.email || ''}
         userProfile={authProfile.userProfile}
+        isSelectedEditor={authProfile.isSelectedEditor}
+        activeView={effectiveView}
+        onChangeView={setActiveView}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenHelp={() => setIsHelpOpen(true)}
         onOpenPolicy={() => authProfile.setIsPolicyOpen(true)}
@@ -122,81 +138,130 @@ const App: React.FC = () => {
             {UI_STRINGS_MY.APP_TITLE}
           </h1>
           <p className="text-sm text-stone-600 font-sans leading-relaxed max-w-3xl">
-            မဇ္ဈိမသတင်းခန်း စံနှုန်းများနှင့်အညီ သတင်းရေးသားခြင်း၊ ဘာသာပြန်ခြင်းနှင့် စာလုံးပေါင်းသတ်ပုံ စစ်ဆေးခြင်း လုပ်ငန်းခွင်
+            မဇ္ဈိမသတင်းခန်း စံနှုန်းများနှင့်အညီ News Post၊ Video Voice-Over Script၊ Type-1/2/3 ဘာသာပြန်နှင့် SEO ခေါင်းစဉ်/Bulletins များ ထုတ်လုပ်ရာ လုပ်ငန်းခွင်
           </p>
         </header>
 
-        <DisclaimerMessage />
+        {authProfile.needsEditorEmailVerification && (
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <ShieldAlert className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+              <div className="space-y-0.5 text-xs sm:text-sm font-sans text-amber-950">
+                <p className="font-semibold">
+                  Managing Editor ဝေါဟာရ Excel စာရင်း ဖွင့်လှစ်ရန် အီးမေးလ်အတည်ပြုမှု (Email Verification) လိုအပ်ပါသည်။
+                </p>
+                <p className="text-amber-800">
+                  Google Login ဖြင့် ဝင်ရောက်ပါက တိုက်ရိုက်အသုံးပြုနိုင်ပြီး အီးမေးလ်/စကားဝှက်ဖြင့် ဝင်ရောက်ထားပါက အတည်ပြုလင့်ခ် ပေးပို့၍ အတည်ပြုပါ။
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={authProfile.handleSendVerificationEmail}
+              className="min-h-[40px] px-4 py-2 bg-amber-700 hover:bg-amber-800 text-white rounded-xl text-xs font-sans font-semibold inline-flex items-center gap-2 cursor-pointer shrink-0 self-start sm:self-auto transition-colors"
+            >
+              <MailCheck className="w-4 h-4 shrink-0" />
+              <span>အတည်ပြုလင့်ခ် ပေးပို့မည်</span>
+            </button>
+          </div>
+        )}
 
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: 'easeOut' }}
-        >
-          <WorkspaceDeck
-            selectedInputMode={newsGen.selectedInputMode}
-            onInputModeChange={newsGen.handleInputModeChange}
-            selectedScriptLength={newsGen.selectedScriptLength}
-            onScriptLengthChange={newsGen.handleScriptLengthChange}
-            selectedScriptTone={newsGen.selectedScriptTone}
-            onScriptToneChange={newsGen.handleScriptToneChange}
-            selectedScriptType={newsGen.selectedScriptType}
-            onScriptTypeChange={newsGen.handleScriptTypeChange}
-            urlInput={newsGen.urlInput}
-            onUrlChange={newsGen.handleUrlChange}
-            englishUrlInput={newsGen.englishUrlInput}
-            onEnglishUrlChange={newsGen.handleEnglishUrlChange}
-            reportInput={newsGen.reportInput}
-            onReportChange={newsGen.handleReportChange}
-            reportTargetLanguage={newsGen.reportTargetLanguage}
-            onReportLanguageChange={newsGen.setReportTargetLanguage}
-            pastedTextInput={newsGen.pastedTextInput}
-            onPastedTextChange={newsGen.handlePastedTextChange}
-            onFileProcessed={newsGen.handleFileProcessed}
-            onFileError={newsGen.handleFileError}
-            useSEO={newsGen.useSEO}
-            onToggleSEO={() => newsGen.setUseSEO((prev) => !prev)}
-            onOpenActiveModuleTips={handleOpenActiveModuleTips}
-            onOpenSeoTips={() => handleOpenTips('seo')}
-            onOpenSettings={() => setIsSettingsOpen(true)}
-            onGenerateScript={newsGen.handleGenerateScript}
-            isGenerateDisabled={newsGen.isGenerateDisabled()}
-            buttonText={newsGen.getButtonText()}
-            error={newsGen.error}
-            diagnosticStatus={newsGen.diagnosticStatus}
-            isDiagnosing={newsGen.isDiagnosing}
-            onDiagnoseApi={newsGen.handleAutoDiagnoseApi}
-          />
-        </motion.div>
+        {effectiveView === 'glossary' ? (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+          >
+            <EditorGlossarySheet
+              sheet={glossary.sheet}
+              glossaryLoading={glossary.glossaryLoading}
+              isSavingSheet={glossary.isSavingSheet}
+              isManagingEditor={authProfile.isManagingEditor}
+              authorizedEditors={glossary.authorizedEditors}
+              onAddEntry={glossary.addEntry}
+              onUpdateEntry={glossary.updateEntry}
+              onDeleteEntry={glossary.deleteEntry}
+              onSaveExcelLink={glossary.saveLinkedExcelMetadata}
+              onExportExcel={glossary.exportToExcel}
+              onImportExcel={glossary.importFromExcel}
+              onGrantEditorAccess={glossary.handleGrantEditorAccess}
+              onRevokeEditorAccess={glossary.handleRevokeEditorAccess}
+            />
+          </motion.div>
+        ) : (
+          <>
+            <DisclaimerMessage />
 
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.05, ease: 'easeOut' }}
-        >
-          <OutputSection
-            isLoading={newsGen.isLoading}
-            isProofreading={newsGen.isProofreading}
-            isExtractingKeywords={newsGen.isExtractingKeywords}
-            generatedScript={newsGen.generatedScript}
-            intermediateTranslation={newsGen.intermediateTranslation}
-            groundingSources={newsGen.groundingSources}
-            seoData={newsGen.seoData}
-            category={newsGen.category}
-            wasServedFromCache={newsGen.wasServedFromCache}
-            reportStatistics={newsGen.reportStatistics}
-            reportChartData={newsGen.reportChartData}
-            reportChartTitle={newsGen.reportChartTitle}
-            reportChartType={newsGen.reportChartType}
-            proofreadScriptContent={newsGen.proofreadScriptContent}
-            extractedKeywords={newsGen.extractedKeywords}
-            onDownloadFile={newsGen.downloadFile}
-            onProofreadScript={newsGen.handleProofreadScript}
-            onExtractKeywords={newsGen.handleExtractKeywords}
-            onOpenProofreadTips={() => handleOpenTips('proofreader')}
-            onOpenSeoTips={() => handleOpenTips('seo')}
-          />
-        </motion.div>
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, ease: 'easeOut' }}
+            >
+              <WorkspaceDeck
+                selectedInputMode={newsGen.selectedInputMode}
+                onInputModeChange={newsGen.handleInputModeChange}
+                selectedContentType={newsGen.selectedContentType}
+                onContentTypeChange={newsGen.handleContentTypeChange}
+                selectedContentStyle={newsGen.selectedContentStyle}
+                onContentStyleChange={newsGen.handleContentStyleChange}
+                selectedOutputLength={newsGen.selectedOutputLength}
+                onOutputLengthChange={newsGen.handleOutputLengthChange}
+                urlInput={newsGen.urlInput}
+                onUrlChange={newsGen.handleUrlChange}
+                copiedTextInput={newsGen.copiedTextInput}
+                onCopiedTextChange={newsGen.handleCopiedTextChange}
+                useSEO={newsGen.useSEO}
+                onToggleSEO={() => newsGen.setUseSEO((prev) => !prev)}
+                onOpenActiveModuleTips={handleOpenActiveModuleTips}
+                onOpenSeoTips={() => handleOpenTips('seo')}
+                onOpenSettings={() => setIsSettingsOpen(true)}
+                onGenerateScript={newsGen.handleGenerateScript}
+                onGenerateTitles={() => newsGen.handleGenerateTitles(false)}
+                onGenerateBulletins={() => newsGen.handleGenerateBulletins(false)}
+                isGenerateDisabled={newsGen.isGenerateDisabled()}
+                isSeoToolsDisabled={newsGen.isSeoToolsDisabled()}
+                isGeneratingTitles={newsGen.isGeneratingTitles}
+                isGeneratingBulletins={newsGen.isGeneratingBulletins}
+                buttonText={newsGen.getButtonText()}
+                error={newsGen.error}
+                diagnosticStatus={newsGen.diagnosticStatus}
+                isDiagnosing={newsGen.isDiagnosing}
+                onDiagnoseApi={newsGen.handleAutoDiagnoseApi}
+              />
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.05, ease: 'easeOut' }}
+            >
+              <OutputSection
+                isLoading={newsGen.isLoading}
+                isGeneratingTitles={newsGen.isGeneratingTitles}
+                isGeneratingBulletins={newsGen.isGeneratingBulletins}
+                isProofreading={newsGen.isProofreading}
+                isExtractingKeywords={newsGen.isExtractingKeywords}
+                generatedScript={newsGen.generatedScript}
+                intermediateTranslation={newsGen.intermediateTranslation}
+                groundingSources={newsGen.groundingSources}
+                seoData={newsGen.seoData}
+                titlesResult={newsGen.titlesResult}
+                bulletinsResult={newsGen.bulletinsResult}
+                category={newsGen.category}
+                wasServedFromCache={newsGen.wasServedFromCache}
+                proofreadScriptContent={newsGen.proofreadScriptContent}
+                extractedKeywords={newsGen.extractedKeywords}
+                onDownloadFile={newsGen.downloadFile}
+                onProofreadScript={newsGen.handleProofreadScript}
+                onExtractKeywords={newsGen.handleExtractKeywords}
+                onGenerateTitlesFromScript={() => newsGen.handleGenerateTitles(true)}
+                onGenerateBulletinsFromScript={() => newsGen.handleGenerateBulletins(true)}
+                onOpenProofreadTips={() => handleOpenTips('proofreader')}
+                onOpenSeoTips={() => handleOpenTips('seo')}
+              />
+            </motion.div>
+          </>
+        )}
       </main>
 
       <footer className="border-t border-stone-200 bg-white mt-12 py-6 px-4">

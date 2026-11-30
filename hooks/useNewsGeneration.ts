@@ -1,23 +1,21 @@
 import { useState, useCallback } from 'react';
 import {
   InputMode,
-  GeneratedScriptResponse,
-  GroundingChunk,
-  ScriptLength,
-  ScriptTone,
+  ContentStyleType,
+  OutputLengthMode,
   ScriptType,
+  GroundingChunk,
   SEOData,
-  ReportStatistic,
-  ReportChartData,
+  NewsTitleGeneratorResult,
+  NewsBulletinsGeneratorResult,
+  BurmeseGlossaryEntry,
 } from '../types';
 import { UI_STRINGS_MY } from '../constants';
 import {
-  generateScriptFromFileContent,
-  generateScriptFromUrl,
-  generateScriptFromReport,
-  performEnToMyTranslationAndScriptGeneration,
-  performMyToEnTranslationAndScriptGeneration,
-  translatePastedText,
+  generateNewsContent,
+  resolveContentForSeoTools,
+  generateNewsTitles,
+  generateNewsBulletins,
   proofreadScript,
   extractKeywords,
   generateSEOMetadata,
@@ -30,25 +28,26 @@ interface UseNewsGenerationParams {
   executeWithCreditCheck: <T>(actionFn: () => Promise<T>) => Promise<T>;
   userProfile: UserProfile | null;
   notify: (message: string, type?: 'success' | 'error' | 'info') => void;
+  customGlossary?: BurmeseGlossaryEntry[];
 }
 
-export function useNewsGeneration({ executeWithCreditCheck, userProfile, notify }: UseNewsGenerationParams) {
-  const [selectedInputMode, setSelectedInputMode] = useState<InputMode>(InputMode.FILE);
-  const [selectedScriptLength, setSelectedScriptLength] = useState<ScriptLength>(ScriptLength.STANDARD);
-  const [selectedScriptTone, setSelectedScriptTone] = useState<ScriptTone>(ScriptTone.FORMAL);
-  const [selectedScriptType, setSelectedScriptType] = useState<ScriptType>(ScriptType.NEWS_ARTICLE);
+export function useNewsGeneration({
+  executeWithCreditCheck,
+  userProfile,
+  notify,
+  customGlossary,
+}: UseNewsGenerationParams) {
+  const [selectedInputMode, setSelectedInputMode] = useState<InputMode>(InputMode.URL);
+  const [selectedContentType, setSelectedContentType] = useState<ScriptType>(ScriptType.NEWS_POST);
+  const [selectedContentStyle, setSelectedContentStyle] = useState<ContentStyleType>(
+    ContentStyleType.TYPE_2_MIZZIMA_REPORTING
+  );
+  const [selectedOutputLength, setSelectedOutputLength] = useState<OutputLengthMode>(
+    OutputLengthMode.LONG_FORM
+  );
 
-  const [fileContent, setFileContent] = useState<string>('');
   const [urlInput, setUrlInput] = useState<string>('');
-  const [englishUrlInput, setEnglishUrlInput] = useState<string>('');
-  const [reportInput, setReportInput] = useState<string>('');
-  const [pastedTextInput, setPastedTextInput] = useState<string>('');
-
-  const [reportTargetLanguage, setReportTargetLanguage] = useState<'Burmese' | 'English'>('Burmese');
-  const [reportStatistics, setReportStatistics] = useState<ReportStatistic[] | null>(null);
-  const [reportChartData, setReportChartData] = useState<ReportChartData[] | null>(null);
-  const [reportChartTitle, setReportChartTitle] = useState<string | null>(null);
-  const [reportChartType, setReportChartType] = useState<string | null>(null);
+  const [copiedTextInput, setCopiedTextInput] = useState<string>('');
 
   const [generatedScript, setGeneratedScript] = useState<string | null>(null);
   const [intermediateTranslation, setIntermediateTranslation] = useState<string | null>(null);
@@ -56,10 +55,14 @@ export function useNewsGeneration({ executeWithCreditCheck, userProfile, notify 
   const [proofreadScriptContent, setProofreadScriptContent] = useState<string | null>(null);
   const [extractedKeywords, setExtractedKeywords] = useState<string[] | null>(null);
   const [seoData, setSeoData] = useState<SEOData | null>(null);
+  const [titlesResult, setTitlesResult] = useState<NewsTitleGeneratorResult | null>(null);
+  const [bulletinsResult, setBulletinsResult] = useState<NewsBulletinsGeneratorResult | null>(null);
   const [category, setCategory] = useState<string | null>(null);
-  const [useSEO, setUseSEO] = useState<boolean>(false);
+  const [useSEO, setUseSEO] = useState<boolean>(true);
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isGeneratingTitles, setIsGeneratingTitles] = useState<boolean>(false);
+  const [isGeneratingBulletins, setIsGeneratingBulletins] = useState<boolean>(false);
   const [isProofreading, setIsProofreading] = useState<boolean>(false);
   const [isExtractingKeywords, setIsExtractingKeywords] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,11 +77,9 @@ export function useNewsGeneration({ executeWithCreditCheck, userProfile, notify 
     setProofreadScriptContent(null);
     setExtractedKeywords(null);
     setSeoData(null);
+    setTitlesResult(null);
+    setBulletinsResult(null);
     setCategory(null);
-    setReportStatistics(null);
-    setReportChartData(null);
-    setReportChartTitle(null);
-    setReportChartType(null);
     if (!keepError) setError(null);
     setWasServedFromCache(false);
   }, []);
@@ -87,45 +88,32 @@ export function useNewsGeneration({ executeWithCreditCheck, userProfile, notify 
     (mode: InputMode) => {
       setSelectedInputMode(mode);
       resetOutputs();
-      setFileContent('');
-      setUrlInput('');
-      setEnglishUrlInput('');
-      setReportInput('');
-      setPastedTextInput('');
     },
     [resetOutputs]
   );
 
-  const handleScriptLengthChange = useCallback(
-    (length: ScriptLength) => {
-      setSelectedScriptLength(length);
-      if (generatedScript) resetOutputs();
-    },
-    [generatedScript, resetOutputs]
-  );
-
-  const handleScriptToneChange = useCallback(
-    (tone: ScriptTone) => {
-      setSelectedScriptTone(tone);
-      if (generatedScript) resetOutputs();
-    },
-    [generatedScript, resetOutputs]
-  );
-
-  const handleScriptTypeChange = useCallback(
+  const handleContentTypeChange = useCallback(
     (type: ScriptType) => {
-      setSelectedScriptType(type);
+      setSelectedContentType(type);
       if (generatedScript) resetOutputs();
     },
     [generatedScript, resetOutputs]
   );
 
-  const handleFileProcessed = useCallback(
-    (content: string) => {
-      setFileContent(content);
-      resetOutputs(!!error);
+  const handleContentStyleChange = useCallback(
+    (style: ContentStyleType) => {
+      setSelectedContentStyle(style);
+      if (generatedScript) resetOutputs();
     },
-    [error, resetOutputs]
+    [generatedScript, resetOutputs]
+  );
+
+  const handleOutputLengthChange = useCallback(
+    (length: OutputLengthMode) => {
+      setSelectedOutputLength(length);
+      if (generatedScript) resetOutputs();
+    },
+    [generatedScript, resetOutputs]
   );
 
   const handleUrlChange = useCallback(
@@ -136,86 +124,34 @@ export function useNewsGeneration({ executeWithCreditCheck, userProfile, notify 
     [error, resetOutputs]
   );
 
-  const handleEnglishUrlChange = useCallback(
+  const handleCopiedTextChange = useCallback(
     (value: string) => {
-      setEnglishUrlInput(value);
+      setCopiedTextInput(value);
       resetOutputs(!!error);
     },
     [error, resetOutputs]
-  );
-
-  const handleReportChange = useCallback(
-    (value: string) => {
-      setReportInput(value);
-      resetOutputs(!!error);
-    },
-    [error, resetOutputs]
-  );
-
-  const handlePastedTextChange = useCallback(
-    (value: string) => {
-      setPastedTextInput(value);
-      resetOutputs(!!error);
-    },
-    [error, resetOutputs]
-  );
-
-  const handleFileError = useCallback(
-    (message: string) => {
-      setError(message || null);
-      if (message) {
-        setFileContent('');
-        resetOutputs(true);
-      }
-    },
-    [resetOutputs]
   );
 
   const validateInputs = useCallback((): boolean => {
     let currentError: string | null = null;
-    const checkUrl = (inputUrl: string): boolean => {
-      if (!inputUrl.trim()) return false;
-      try {
-        new URL(inputUrl);
-        if (!inputUrl.startsWith('http://') && !inputUrl.startsWith('https://')) {
-          currentError = "URL သည် 'http://' သို့မဟုတ် 'https://' ဖြင့် စတင်ရပါမည်။";
-          return false;
-        }
-      } catch {
-        currentError = 'ထည့်သွင်းထားသော URL ပုံစံ မမှန်ကန်ပါ။';
-        return false;
-      }
-      return true;
-    };
 
-    switch (selectedInputMode) {
-      case InputMode.FILE:
-        if (!fileContent.trim()) {
-          currentError = `${UI_STRINGS_MY.ERROR_NO_INPUT} (ဖိုင်အကြောင်းအရာ မရှိပါ)`;
+    if (selectedInputMode === InputMode.URL) {
+      if (!urlInput.trim()) {
+        currentError = `${UI_STRINGS_MY.ERROR_NO_INPUT} (URL)`;
+      } else {
+        try {
+          new URL(urlInput.trim());
+          if (!urlInput.trim().startsWith('http://') && !urlInput.trim().startsWith('https://')) {
+            currentError = "URL သည် 'http://' သို့မဟုတ် 'https://' ဖြင့် စတင်ရပါမည်။";
+          }
+        } catch {
+          currentError = 'ထည့်သွင်းထားသော URL ပုံစံ မမှန်ကန်ပါ။';
         }
-        break;
-      case InputMode.URL:
-        if (!urlInput.trim()) currentError = `${UI_STRINGS_MY.ERROR_NO_INPUT} (URL)`;
-        else checkUrl(urlInput);
-        break;
-      case InputMode.TRANSLATE_EN_TO_MY:
-        if (!englishUrlInput.trim()) currentError = `${UI_STRINGS_MY.ERROR_NO_INPUT} (အင်္ဂလိပ်သတင်း URL)`;
-        else checkUrl(englishUrlInput);
-        break;
-      case InputMode.TRANSLATE_MY_TO_EN:
-        if (!urlInput.trim()) currentError = `${UI_STRINGS_MY.ERROR_NO_INPUT} (မြန်မာသတင်း URL)`;
-        else checkUrl(urlInput);
-        break;
-      case InputMode.TRANSLATE_TEXT:
-        if (!pastedTextInput.trim()) currentError = `${UI_STRINGS_MY.ERROR_NO_INPUT} (စာသား)`;
-        break;
-      case InputMode.REPORT:
-        if (!reportInput.trim()) {
-          currentError = `${UI_STRINGS_MY.ERROR_NO_INPUT} (အစီရင်ခံစာ သို့မဟုတ် သတင်းထုတ်ပြန်ချက်)`;
-        }
-        break;
-      default:
-        currentError = 'မမှန်ကန်သော ထည့်သွင်းမှုအမျိုးအစားဖြစ်ပါသည်။';
+      }
+    } else if (selectedInputMode === InputMode.COPIED_TEXT) {
+      if (!copiedTextInput.trim()) {
+        currentError = `${UI_STRINGS_MY.ERROR_NO_INPUT} (ကူးထည့်စာသား)`;
+      }
     }
 
     if (currentError) {
@@ -224,92 +160,58 @@ export function useNewsGeneration({ executeWithCreditCheck, userProfile, notify 
     }
     setError(null);
     return true;
-  }, [selectedInputMode, fileContent, urlInput, englishUrlInput, pastedTextInput, reportInput]);
+  }, [selectedInputMode, urlInput, copiedTextInput]);
 
   const handleGenerateScript = useCallback(async () => {
     resetOutputs();
     if (!validateInputs()) return;
 
+    const sourceValue =
+      selectedInputMode === InputMode.URL ? urlInput.trim() : copiedTextInput.trim();
+
     setIsLoading(true);
     try {
-      const triggerAction = async (): Promise<GeneratedScriptResponse | null> => {
-        switch (selectedInputMode) {
-          case InputMode.FILE:
-            return fileContent
-              ? await generateScriptFromFileContent(
-                  fileContent,
-                  selectedScriptLength,
-                  selectedScriptTone,
-                  selectedScriptType
-                )
-              : null;
-          case InputMode.URL:
-            return urlInput
-              ? await generateScriptFromUrl(urlInput, selectedScriptLength, selectedScriptTone, selectedScriptType)
-              : null;
-          case InputMode.REPORT:
-            return reportInput
-              ? await generateScriptFromReport(
-                  reportInput,
-                  selectedScriptLength,
-                  selectedScriptTone,
-                  selectedScriptType,
-                  reportTargetLanguage
-                )
-              : null;
-          case InputMode.TRANSLATE_EN_TO_MY:
-            return englishUrlInput
-              ? await performEnToMyTranslationAndScriptGeneration(
-                  englishUrlInput,
-                  selectedScriptLength,
-                  selectedScriptTone,
-                  selectedScriptType
-                )
-              : null;
-          case InputMode.TRANSLATE_MY_TO_EN:
-            return urlInput
-              ? await performMyToEnTranslationAndScriptGeneration(
-                  urlInput,
-                  selectedScriptLength,
-                  selectedScriptTone,
-                  selectedScriptType
-                )
-              : null;
-          case InputMode.TRANSLATE_TEXT:
-            return pastedTextInput ? await translatePastedText(pastedTextInput) : null;
-          default:
-            return null;
-        }
-      };
-
-      const response = await executeWithCreditCheck(triggerAction);
+      const response = await executeWithCreditCheck(() =>
+        generateNewsContent({
+          inputMode: selectedInputMode,
+          sourceValue,
+          contentType: selectedContentType,
+          contentStyle: selectedContentStyle,
+          outputLength: selectedOutputLength,
+          customGlossary,
+        })
+      );
 
       if (response?.script) {
         setGeneratedScript(response.script);
         setIntermediateTranslation(response.intermediateTranslation || null);
         setGroundingSources(response.sources || null);
         setWasServedFromCache(!!response.fromCache);
-        setReportStatistics(response.statistics || null);
-        setReportChartData(response.chartData || null);
-        setReportChartTitle(response.chartTitle || null);
-        setReportChartType(response.chartType || null);
         setError(null);
 
+        const cleanBodyForTools = response.script.split(/\n\n---\n/)[0];
+
+        const sideTasks: Promise<void>[] = [
+          categorizeNews(cleanBodyForTools)
+            .then((cat) => setCategory(cat))
+            .catch((catErr) => console.error('Categorization failed:', catErr)),
+        ];
+
         if (useSEO) {
-          try {
-            const seo = await generateSEOMetadata(response.script);
-            setSeoData(seo || null);
-          } catch (seoErr) {
-            console.error('SEO generation failed:', seoErr);
-          }
+          sideTasks.push(
+            generateSEOMetadata(cleanBodyForTools)
+              .then((seo) => setSeoData(seo || null))
+              .catch((seoErr) => console.error('SEO generation failed:', seoErr)),
+            generateNewsTitles(cleanBodyForTools, customGlossary)
+              .then((res) => setTitlesResult(res))
+              .catch((err) => console.error('Title generator failed:', err)),
+            generateNewsBulletins(cleanBodyForTools, customGlossary)
+              .then((res) => setBulletinsResult(res))
+              .catch((err) => console.error('Bulletins generator failed:', err))
+          );
         }
 
-        try {
-          const cat = await categorizeNews(response.script);
-          setCategory(cat);
-        } catch (catErr) {
-          console.error('Categorization failed:', catErr);
-        }
+        await Promise.all(sideTasks);
       } else {
         setError(`${UI_STRINGS_MY.ERROR_GENERATING_SCRIPT} (သက်ဆိုင်ရာ အကြောင်းအရာ ပြန်လည်မရရှိပါ)`);
       }
@@ -327,17 +229,100 @@ export function useNewsGeneration({ executeWithCreditCheck, userProfile, notify 
     validateInputs,
     executeWithCreditCheck,
     selectedInputMode,
-    fileContent,
     urlInput,
-    reportInput,
-    englishUrlInput,
-    pastedTextInput,
-    selectedScriptLength,
-    selectedScriptTone,
-    selectedScriptType,
-    reportTargetLanguage,
+    copiedTextInput,
+    selectedContentType,
+    selectedContentStyle,
+    selectedOutputLength,
     useSEO,
+    customGlossary,
   ]);
+
+  const handleGenerateTitles = useCallback(
+    async (preferGeneratedScript: boolean = false) => {
+      if (isLoading || isGeneratingTitles) return;
+      if (!preferGeneratedScript && !validateInputs()) return;
+      if (preferGeneratedScript && !generatedScript && !validateInputs()) return;
+
+      const sourceValue =
+        selectedInputMode === InputMode.URL ? urlInput.trim() : copiedTextInput.trim();
+
+      setError(null);
+      setIsGeneratingTitles(true);
+      try {
+        const res = await executeWithCreditCheck(async () => {
+          const content = await resolveContentForSeoTools(
+            selectedInputMode,
+            sourceValue,
+            preferGeneratedScript ? generatedScript : null
+          );
+          return await generateNewsTitles(content, customGlossary);
+        });
+        setTitlesResult(res);
+        notify('SEO News Titles (ခေါင်းစဉ် ၅ မျိုး) ထုတ်ယူပြီးပါပြီ။', 'success');
+      } catch (e: any) {
+        console.error('Title generation error:', e);
+        setError(e.message || 'SEO ခေါင်းစဉ်များ ထုတ်ယူရာတွင် အမှားအယွင်းရှိပါသည်။');
+      } finally {
+        setIsGeneratingTitles(false);
+      }
+    },
+    [
+      isLoading,
+      isGeneratingTitles,
+      validateInputs,
+      generatedScript,
+      selectedInputMode,
+      urlInput,
+      copiedTextInput,
+      executeWithCreditCheck,
+      customGlossary,
+      notify,
+    ]
+  );
+
+  const handleGenerateBulletins = useCallback(
+    async (preferGeneratedScript: boolean = false) => {
+      if (isLoading || isGeneratingBulletins) return;
+      if (!preferGeneratedScript && !validateInputs()) return;
+      if (preferGeneratedScript && !generatedScript && !validateInputs()) return;
+
+      const sourceValue =
+        selectedInputMode === InputMode.URL ? urlInput.trim() : copiedTextInput.trim();
+
+      setError(null);
+      setIsGeneratingBulletins(true);
+      try {
+        const res = await executeWithCreditCheck(async () => {
+          const content = await resolveContentForSeoTools(
+            selectedInputMode,
+            sourceValue,
+            preferGeneratedScript ? generatedScript : null
+          );
+          return await generateNewsBulletins(content, customGlossary);
+        });
+        setBulletinsResult(res);
+        notify('SEO News Bulletins များ ထုတ်ယူပြီးပါပြီ။', 'success');
+      } catch (e: any) {
+        console.error('Bulletins generation error:', e);
+        setError(e.message || 'SEO သတင်းအနှစ်ချုပ်များ ထုတ်ယူရာတွင် အမှားအယွင်းရှိပါသည်။');
+      } finally {
+        setIsGeneratingBulletins(false);
+      }
+    },
+    [
+      isLoading,
+      isGeneratingBulletins,
+      validateInputs,
+      generatedScript,
+      selectedInputMode,
+      urlInput,
+      copiedTextInput,
+      executeWithCreditCheck,
+      customGlossary,
+      notify,
+    ]
+  );
 
   const handleProofreadScript = useCallback(async () => {
     if (!generatedScript || isLoading || isProofreading) return;
@@ -347,7 +332,9 @@ export function useNewsGeneration({ executeWithCreditCheck, userProfile, notify 
     setIsProofreading(true);
 
     try {
-      const editedScript = await executeWithCreditCheck(() => proofreadScript(generatedScript));
+      const editedScript = await executeWithCreditCheck(() =>
+        proofreadScript(generatedScript, customGlossary)
+      );
       setProofreadScriptContent(editedScript);
       notify('မဇ္ဈိမစံနှုန်းဖြင့် စာလုံးပေါင်းနှင့် ဝေါဟာရ စစ်ဆေးပြီးပါပြီ။', 'success');
     } catch (e: any) {
@@ -357,7 +344,7 @@ export function useNewsGeneration({ executeWithCreditCheck, userProfile, notify 
     } finally {
       setIsProofreading(false);
     }
-  }, [generatedScript, isLoading, isProofreading, executeWithCreditCheck, notify]);
+  }, [generatedScript, isLoading, isProofreading, executeWithCreditCheck, notify, customGlossary]);
 
   const handleExtractKeywords = useCallback(async () => {
     if (!generatedScript || isLoading || isProofreading || isExtractingKeywords) return;
@@ -401,7 +388,9 @@ export function useNewsGeneration({ executeWithCreditCheck, userProfile, notify 
         setTimeout(() => setDiagnosticStatus(null), 6000);
       } else {
         setDiagnosticStatus(
-          `စစ်ဆေးတွေ့ရှိချက်: ${result.reason || 'မသိရှိရသော အခြေအနေ'}\n\nအကြံပြုချက်: ${result.advice || 'Settings တွင် ကိုယ်ပိုင် API Key ကို ပြန်လည်စစ်ဆေးပါ။'}`
+          `စစ်ဆေးတွေ့ရှိချက်: ${result.reason || 'မသိရှိရသော အခြေအနေ'}\n\nအကြံပြုချက်: ${
+            result.advice || 'Settings တွင် ကိုယ်ပိုင် API Key ကို ပြန်လည်စစ်ဆေးပါ။'
+          }`
         );
       }
     } catch (e: any) {
@@ -411,41 +400,23 @@ export function useNewsGeneration({ executeWithCreditCheck, userProfile, notify 
     }
   }, [userProfile]);
 
+  const isSourceEmpty =
+    selectedInputMode === InputMode.URL ? !urlInput.trim() : !copiedTextInput.trim();
+
   const isGenerateDisabled = useCallback((): boolean => {
-    if (isLoading || isProofreading) return true;
-    switch (selectedInputMode) {
-      case InputMode.FILE:
-        return !fileContent.trim();
-      case InputMode.URL:
-        return !urlInput.trim();
-      case InputMode.REPORT:
-        return !reportInput.trim();
-      case InputMode.TRANSLATE_EN_TO_MY:
-        return !englishUrlInput.trim();
-      case InputMode.TRANSLATE_MY_TO_EN:
-        return !urlInput.trim();
-      case InputMode.TRANSLATE_TEXT:
-        return !pastedTextInput.trim();
-      default:
-        return true;
-    }
-  }, [isLoading, isProofreading, selectedInputMode, fileContent, urlInput, reportInput, englishUrlInput, pastedTextInput]);
+    return isLoading || isProofreading || isSourceEmpty;
+  }, [isLoading, isProofreading, isSourceEmpty]);
+
+  const isSeoToolsDisabled = useCallback((): boolean => {
+    return isLoading || isGeneratingTitles || isGeneratingBulletins || isSourceEmpty;
+  }, [isLoading, isGeneratingTitles, isGeneratingBulletins, isSourceEmpty]);
 
   const getButtonText = useCallback(() => {
     if (isLoading) {
-      if (selectedInputMode === InputMode.TRANSLATE_EN_TO_MY || selectedInputMode === InputMode.TRANSLATE_MY_TO_EN) {
-        return UI_STRINGS_MY.TRANSLATING_AND_GENERATING_BUTTON;
-      }
-      if (selectedInputMode === InputMode.TRANSLATE_TEXT) {
-        return UI_STRINGS_MY.TRANSLATING_BUTTON;
-      }
       return UI_STRINGS_MY.GENERATING_SCRIPT_BUTTON;
     }
-    if (selectedInputMode === InputMode.TRANSLATE_TEXT) {
-      return UI_STRINGS_MY.TRANSLATE_BUTTON_TEXT;
-    }
     return UI_STRINGS_MY.GENERATE_SCRIPT_BUTTON;
-  }, [isLoading, selectedInputMode]);
+  }, [isLoading]);
 
   const downloadFile = useCallback((content: string | null, baseFileName: string, extension: 'txt') => {
     if (!content) return;
@@ -453,10 +424,6 @@ export function useNewsGeneration({ executeWithCreditCheck, userProfile, notify 
       .replace(/^#+\s+/gm, '')
       .replace(/\*\*/g, '')
       .replace(/\*/g, '')
-      .replace(
-        /^(နိဒါန်း|အဓိက အကြောင်းအရာ|နိဂုံး|နိဂုံးနှင့် တိုက်တွန်းချက်|သတင်းခေါင်းစဉ်|နိဒါန်း \(Opening Hook\)|အဓိက အကြောင်းအရာ \(Narration Body\)|နိဂုံး \(Conclusion & Call-to-Action\)):/gm,
-        ''
-      )
       .trim();
 
     const link = document.createElement('a');
@@ -470,30 +437,25 @@ export function useNewsGeneration({ executeWithCreditCheck, userProfile, notify 
 
   return {
     selectedInputMode,
-    selectedScriptLength,
-    selectedScriptTone,
-    selectedScriptType,
-    fileContent,
+    selectedContentType,
+    selectedContentStyle,
+    selectedOutputLength,
     urlInput,
-    englishUrlInput,
-    reportInput,
-    pastedTextInput,
-    reportTargetLanguage,
-    setReportTargetLanguage,
-    reportStatistics,
-    reportChartData,
-    reportChartTitle,
-    reportChartType,
+    copiedTextInput,
     generatedScript,
     intermediateTranslation,
     groundingSources,
     proofreadScriptContent,
     extractedKeywords,
     seoData,
+    titlesResult,
+    bulletinsResult,
     category,
     useSEO,
     setUseSEO,
     isLoading,
+    isGeneratingTitles,
+    isGeneratingBulletins,
     isProofreading,
     isExtractingKeywords,
     error,
@@ -502,21 +464,20 @@ export function useNewsGeneration({ executeWithCreditCheck, userProfile, notify 
     isDiagnosing,
     resetOutputs,
     handleInputModeChange,
-    handleScriptLengthChange,
-    handleScriptToneChange,
-    handleScriptTypeChange,
-    handleFileProcessed,
+    handleContentTypeChange,
+    handleContentStyleChange,
+    handleOutputLengthChange,
     handleUrlChange,
-    handleEnglishUrlChange,
-    handleReportChange,
-    handlePastedTextChange,
-    handleFileError,
+    handleCopiedTextChange,
     handleGenerateScript,
+    handleGenerateTitles,
+    handleGenerateBulletins,
     handleProofreadScript,
     handleExtractKeywords,
     handleClearCache,
     handleAutoDiagnoseApi,
     isGenerateDisabled,
+    isSeoToolsDisabled,
     getButtonText,
     downloadFile,
   };

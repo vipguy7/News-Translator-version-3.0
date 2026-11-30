@@ -3,17 +3,16 @@ import path from 'path';
 import cors from 'cors';
 import 'dotenv/config';
 import { createServer as createViteServer } from 'vite';
-import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 import { JSDOM } from 'jsdom';
 import { Readability } from '@mozilla/readability';
-import pdfParse from 'pdf-parse-fork';
-import mammoth from 'mammoth';
 
 import { 
     GEMINI_MODEL_TEXT, 
-    MIZZIMA_HOUSE_STYLE_RULES,
     SYSTEM_INSTRUCTION_PROOFREADER,
     SYSTEM_INSTRUCTION_SEO_OPTIMIZER,
+    SYSTEM_INSTRUCTION_TITLE_GENERATOR,
+    SYSTEM_INSTRUCTION_BULLETINS_GENERATOR,
     SYSTEM_INSTRUCTION_CATEGORIZER,
 } from './constants.js';
 
@@ -45,88 +44,6 @@ async function startServer() {
   };
 
   // API Routes
-  app.post('/api/parse-file', async (req, res) => {
-    try {
-      const { fileData, fileType, fileName, enhanced } = req.body;
-      const buffer = Buffer.from(fileData, 'base64');
-      let text = '';
-      let isOcrUsed = false;
-      let ocrError = '';
-
-      if (fileType === 'application/pdf' || fileName.toLowerCase().endsWith('.pdf')) {
-        let localText = '';
-        try {
-          const data = await pdfParse(buffer);
-          localText = data.text || '';
-        } catch (e: any) {
-          console.warn('Local pdfParse failed, will rely on enhanced parsing if available:', e);
-        }
-
-        // Auto-detect if standard PDF parser extracted almost nothing (e.g. Scanned Document)
-        const isExtremelyShort = localText.trim().replace(/\s/g, '').length < 150;
-        const shouldRunEnhanced = enhanced === true || (enhanced !== false && isExtremelyShort);
-
-        if (shouldRunEnhanced) {
-          try {
-            console.log(`Running high-accuracy Gemini OCR & layout parsing for PDF: ${fileName} (Is Auto fallback: ${isExtremelyShort && enhanced !== true})`);
-            const ai = getAiClient(req);
-            
-            const prompt = `Analyze the attached PDF document and extract all text, data, and information with extremely high fidelity. Follow these strict directives:
-1. Maintain the natural reading order for multi-column layouts.
-2. For any tables, charts, or structured metrics, transcribe them cleanly as readable Markdown tables to preserve relationship alignment.
-3. Transcribe all text, numbers, dates, and names exactly. If pages are scanned images (OCR), perform precise OCR text extraction supporting both Burmese and English.
-4. Preserve bullet points, lists, and headings so the structural hierarchy is clear.
-5. Output ONLY the raw extracted transcript/text of the document. Do not summarize, translate, comment, or add any preamble. Just output the clean extracted document content.`;
-
-            const geminiResponse = await ai.models.generateContent({
-              model: GEMINI_MODEL_TEXT,
-              contents: [
-                {
-                  role: 'user',
-                  parts: [
-                    {
-                      inlineData: {
-                        data: fileData,
-                        mimeType: 'application/pdf'
-                      }
-                    },
-                    {
-                      text: prompt
-                    }
-                  ]
-                }
-              ]
-            });
-
-            const extractedText = geminiResponse.text || '';
-            if (extractedText.trim()) {
-              text = extractedText;
-              isOcrUsed = true;
-            } else {
-              text = localText;
-            }
-          } catch (geminiError: any) {
-            console.error('Gemini enhanced parsing failed:', geminiError);
-            ocrError = geminiError.message || String(geminiError);
-            text = localText; // fallback to basic text
-          }
-        } else {
-          text = localText;
-        }
-      } else if (fileType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || fileName.toLowerCase().endsWith('.docx')) {
-        const result = await mammoth.extractRawText({ buffer });
-        text = result.value;
-      } else {
-        res.status(400).json({ error: 'Unsupported file type' });
-        return;
-      }
-
-      res.json({ text, isOcrUsed, ocrError: ocrError || undefined });
-    } catch (error: any) {
-      console.error('Error in /api/parse-file:', error);
-      res.status(500).json({ error: error.message });
-    }
-  });
 
   app.post('/api/generate-script', async (req, res) => {
     try {
@@ -163,106 +80,6 @@ async function startServer() {
     }
   });
 
-  app.post('/api/generate-report-news', async (req, res) => {
-    try {
-      const { prompt, systemInstruction } = req.body;
-      const ai = getAiClient(req);
-
-      const responseSchema = {
-        type: Type.OBJECT,
-        properties: {
-          script: {
-            type: Type.STRING,
-            description: "The main news script or article text. Divide into professional paragraphs with double line-breaks. Ensure there are no Markdown symbols (** or # or *), headers, or labels like 'နိဒါန်း', 'နိဂုံး', etc."
-          },
-          statistics: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                metric: { type: Type.STRING, description: "Short name or metric label (e.g. 'လူဦးရေ', 'ခန့်မှန်းချက်')" },
-                value: { type: Type.STRING, description: "Statistic or number including units (e.g. '၃၀%', '၁.၄ သန်း', 'USD 2.5B')" },
-                detail: { type: Type.STRING, description: "Detailed explanation or citation context for this statistic in standard news language." }
-              },
-              required: ["metric", "value", "detail"]
-            },
-            description: "A list of key numerical statistics or core metrics parsed/understood from the report."
-          },
-          chartData: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                label: { type: Type.STRING, description: "A very short visual label (1-3 words) representing the bar, line, or pie slice of the chart." },
-                value: { type: Type.NUMBER, description: "Numerical value for plotting (MUST be a valid real number or integer, e.g. 30, 1400000, 25)." },
-                unit: { type: Type.STRING, description: "Unit of the value (e.g. '%', 'millions', '$')." }
-              },
-              required: ["label", "value"]
-            },
-            description: "Structured numeric data points suitable for drawing a visual chart (Bar, Line, or Pie)."
-          },
-          chartTitle: {
-            type: Type.STRING,
-            description: "An appropriate descriptive and short title for the graphical chart in the target translation language."
-          },
-          chartType: {
-            type: Type.STRING,
-            description: "The ideal visualization chart type: 'bar' or 'line' or 'pie'."
-          }
-        },
-        required: ["script"]
-      };
-
-      const response = await ai.models.generateContent({
-        model: GEMINI_MODEL_TEXT,
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        config: {
-          systemInstruction: systemInstruction + "\nYou MUST return a JSON matching the requested schema. Extracted statistics, charts, and metrics must correspond accurately to the data present in the report.",
-          responseMimeType: "application/json",
-          responseSchema: responseSchema
-        }
-      });
-
-      const responseText = response.text || '{}';
-      const output = JSON.parse(responseText);
-
-      res.json(output);
-    } catch (error: any) {
-      console.error('Error in /api/generate-report-news:', error);
-      res.status(500).json({ error: error.message });
-    }
-  });
-
-  app.post('/api/summarize-report', async (req, res) => {
-    try {
-      const { text, targetLanguage } = req.body;
-      const ai = getAiClient(req);
-
-      const prompt = `You are a professional research analyst and Mizzima Media investigative editor.
-Analyze the following document/report and provide an incredibly concise, high-fidelity, and well-structured factual summary.
-Output the summary in bullet points using ${targetLanguage === 'English' ? 'English' : 'Burmese'}.
-Strictly adhere to Mizzima Media house-style rules (keep full personal honorifics on every mention, spell out ethnic groups/EAOs/political parties with full name + English acronym on first mention, use Mizzima political terminology such as စစ်ကော်မရှင်/စစ်အုပ်စု/ကရင်နီပြည်နယ်).
-Do not extrapolate, insert external facts, or use subjective filler. Output a clean, bulleted list of 5-8 major factual takeaways and key statistics without Markdown headings or bold titles.
-
-Report Document Content:
-"""
-${text}
-"""`;
-
-      const response = await ai.models.generateContent({
-        model: GEMINI_MODEL_TEXT,
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        config: {
-          systemInstruction: `You are an expert Mizzima Media report summarizer. Output 5-8 bullet points of high-fidelity factual key findings following Mizzima terminology rules. Do not add intro or outro conversational text.\n${MIZZIMA_HOUSE_STYLE_RULES}`
-        }
-      });
-
-      res.json({ summary: response.text || '' });
-    } catch (error: any) {
-      console.error('Error in /api/summarize-report:', error);
-      res.status(500).json({ error: error.message });
-    }
-  });
 
   app.post('/api/translate', async (req, res) => {
     try {
@@ -286,14 +103,18 @@ ${text}
 
   app.post('/api/proofread', async (req, res) => {
     try {
-      const { script } = req.body;
+      const { script, customRulesText } = req.body;
       const ai = getAiClient(req);
+
+      const fullInstruction = customRulesText
+        ? `${SYSTEM_INSTRUCTION_PROOFREADER}\n\n${customRulesText}`
+        : SYSTEM_INSTRUCTION_PROOFREADER;
 
       const response = await ai.models.generateContent({ 
         model: GEMINI_MODEL_TEXT,
         contents: [{ role: 'user', parts: [{ text: script }] }],
         config: {
-          systemInstruction: SYSTEM_INSTRUCTION_PROOFREADER 
+          systemInstruction: fullInstruction 
         }
       });
 
@@ -323,6 +144,122 @@ ${text}
       res.json({ seoData });
     } catch (error: any) {
       console.error('Error in /api/generate-seo:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/generate-titles', async (req, res) => {
+    try {
+      const { content, customRulesText } = req.body;
+      const ai = getAiClient(req);
+
+      const fullInstruction = customRulesText
+        ? `${SYSTEM_INSTRUCTION_TITLE_GENERATOR}\n\n${customRulesText}`
+        : SYSTEM_INSTRUCTION_TITLE_GENERATOR;
+
+      const response = await ai.models.generateContent({
+        model: GEMINI_MODEL_TEXT,
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: `Generate 5 SEO-optimized Mizzima Burmese news titles, primary keyword, and 3 hashtags for the following content:\n\n${String(content || '').substring(0, 12000)}`,
+              },
+            ],
+          },
+        ],
+        config: {
+          systemInstruction: fullInstruction,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              titles: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    angle: { type: Type.STRING },
+                    title: { type: Type.STRING },
+                    seoFocus: { type: Type.STRING },
+                  },
+                  required: ['angle', 'title', 'seoFocus'],
+                },
+              },
+              primaryKeyword: { type: Type.STRING },
+              hashtags: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+            },
+            required: ['titles', 'primaryKeyword', 'hashtags'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text || '{}').trim());
+      res.json({ titlesResult: parsed });
+    } catch (error: any) {
+      console.error('Error in /api/generate-titles:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/generate-bulletins', async (req, res) => {
+    try {
+      const { content, customRulesText } = req.body;
+      const ai = getAiClient(req);
+
+      const fullInstruction = customRulesText
+        ? `${SYSTEM_INSTRUCTION_BULLETINS_GENERATOR}\n\n${customRulesText}`
+        : SYSTEM_INSTRUCTION_BULLETINS_GENERATOR;
+
+      const response = await ai.models.generateContent({
+        model: GEMINI_MODEL_TEXT,
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: `Generate SEO-optimized Burmese news bulletins, a live broadcast ticker line, and 3 hashtags for the following content:\n\n${String(content || '').substring(0, 12000)}`,
+              },
+            ],
+          },
+        ],
+        config: {
+          systemInstruction: fullInstruction,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              bulletins: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    label: { type: Type.STRING },
+                    headline: { type: Type.STRING },
+                    summary: { type: Type.STRING },
+                  },
+                  required: ['label', 'headline', 'summary'],
+                },
+              },
+              tickerLine: { type: Type.STRING },
+              hashtags: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+            },
+            required: ['bulletins', 'tickerLine', 'hashtags'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text || '{}').trim());
+      res.json({ bulletinsResult: parsed });
+    } catch (error: any) {
+      console.error('Error in /api/generate-bulletins:', error);
       res.status(500).json({ error: error.message });
     }
   });

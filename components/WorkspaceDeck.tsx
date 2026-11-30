@@ -1,55 +1,53 @@
 import React from 'react';
 import {
   FileText,
-  Upload,
   Globe,
-  TrendingUp,
-  Languages,
   Type,
   Lightbulb,
   Sparkles,
   RefreshCw,
   Wrench,
+  Heading,
+  ListChecks,
 } from 'lucide-react';
-import { InputMode, ScriptLength, ScriptTone, ScriptType } from '../types';
-import FileInput from './FileInput';
+import {
+  ContentStyleType,
+  InputMode,
+  OutputLengthMode,
+  ScriptType,
+} from '../types';
 import UrlInput from './UrlInput';
-import ReportInput from './ReportInput';
 import TextAreaInput from './TextAreaInput';
-import ScriptLengthSelector from './ScriptLengthSelector';
-import ScriptToneSelector from './ScriptToneSelector';
 import ScriptTypeSelector from './ScriptTypeSelector';
+import ScriptLengthSelector from './ScriptLengthSelector';
 import ErrorMessage from './ErrorMessage';
 import { UI_STRINGS_MY } from '../constants';
 
 interface WorkspaceDeckProps {
   selectedInputMode: InputMode;
   onInputModeChange: (mode: InputMode) => void;
-  selectedScriptLength: ScriptLength;
-  onScriptLengthChange: (length: ScriptLength) => void;
-  selectedScriptTone: ScriptTone;
-  onScriptToneChange: (tone: ScriptTone) => void;
-  selectedScriptType: ScriptType;
-  onScriptTypeChange: (type: ScriptType) => void;
+  selectedContentType: ScriptType;
+  onContentTypeChange: (type: ScriptType) => void;
+  selectedContentStyle: ContentStyleType;
+  onContentStyleChange: (style: ContentStyleType) => void;
+  selectedOutputLength: OutputLengthMode;
+  onOutputLengthChange: (length: OutputLengthMode) => void;
   urlInput: string;
   onUrlChange: (val: string) => void;
-  englishUrlInput: string;
-  onEnglishUrlChange: (val: string) => void;
-  reportInput: string;
-  onReportChange: (val: string) => void;
-  reportTargetLanguage: 'Burmese' | 'English';
-  onReportLanguageChange: (lang: 'Burmese' | 'English') => void;
-  pastedTextInput: string;
-  onPastedTextChange: (val: string) => void;
-  onFileProcessed: (content: string) => void;
-  onFileError: (msg: string) => void;
+  copiedTextInput: string;
+  onCopiedTextChange: (val: string) => void;
   useSEO: boolean;
   onToggleSEO: () => void;
   onOpenActiveModuleTips: () => void;
   onOpenSeoTips: () => void;
   onOpenSettings: () => void;
   onGenerateScript: () => void;
+  onGenerateTitles: () => void;
+  onGenerateBulletins: () => void;
   isGenerateDisabled: boolean;
+  isSeoToolsDisabled: boolean;
+  isGeneratingTitles: boolean;
+  isGeneratingBulletins: boolean;
   buttonText: string;
   error: string | null;
   diagnosticStatus: string | null;
@@ -58,92 +56,44 @@ interface WorkspaceDeckProps {
 }
 
 const INPUT_MODE_TABS = [
-  { mode: InputMode.FILE, label: 'ဖိုင်တင်သွင်းရန်', icon: Upload },
-  { mode: InputMode.URL, label: 'ဝဘ်လင့်ခ် (URL)', icon: Globe },
-  { mode: InputMode.REPORT, label: 'အစီရင်ခံစာသတင်း', icon: TrendingUp },
-  { mode: InputMode.TRANSLATE_EN_TO_MY, label: 'En to My ပြန်ရန်', icon: Languages },
-  { mode: InputMode.TRANSLATE_MY_TO_EN, label: 'My to En ပြန်ရန်', icon: Languages },
-  { mode: InputMode.TRANSLATE_TEXT, label: 'စာသားဘာသာပြန်', icon: Type },
+  { mode: InputMode.URL, label: UI_STRINGS_MY.URL_INPUT_TAB, icon: Globe },
+  { mode: InputMode.COPIED_TEXT, label: UI_STRINGS_MY.COPIED_TEXT_TAB, icon: Type },
 ];
 
 const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
   selectedInputMode,
   onInputModeChange,
-  selectedScriptLength,
-  onScriptLengthChange,
-  selectedScriptTone,
-  onScriptToneChange,
-  selectedScriptType,
-  onScriptTypeChange,
+  selectedContentType,
+  onContentTypeChange,
+  selectedContentStyle,
+  onContentStyleChange,
+  selectedOutputLength,
+  onOutputLengthChange,
   urlInput,
   onUrlChange,
-  englishUrlInput,
-  onEnglishUrlChange,
-  reportInput,
-  onReportChange,
-  reportTargetLanguage,
-  onReportLanguageChange,
-  pastedTextInput,
-  onPastedTextChange,
-  onFileProcessed,
-  onFileError,
+  copiedTextInput,
+  onCopiedTextChange,
   useSEO,
   onToggleSEO,
   onOpenActiveModuleTips,
   onOpenSeoTips,
   onOpenSettings,
   onGenerateScript,
+  onGenerateTitles,
+  onGenerateBulletins,
   isGenerateDisabled,
+  isSeoToolsDisabled,
+  isGeneratingTitles,
+  isGeneratingBulletins,
   buttonText,
   error,
   diagnosticStatus,
   isDiagnosing,
   onDiagnoseApi,
 }) => {
-  const renderInputs = () => {
-    switch (selectedInputMode) {
-      case InputMode.FILE:
-        return <FileInput onFileProcessed={onFileProcessed} onError={onFileError} />;
-      case InputMode.URL:
-        return <UrlInput value={urlInput} onChange={onUrlChange} />;
-      case InputMode.REPORT:
-        return (
-          <ReportInput
-            value={reportInput}
-            onChange={onReportChange}
-            targetLanguage={reportTargetLanguage}
-            onLanguageChange={onReportLanguageChange}
-          />
-        );
-      case InputMode.TRANSLATE_EN_TO_MY:
-        return (
-          <UrlInput
-            value={englishUrlInput}
-            onChange={onEnglishUrlChange}
-            placeholder={UI_STRINGS_MY.URL_PLACEHOLDER}
-            label={UI_STRINGS_MY.ENTER_ENGLISH_URL_PROMPT}
-          />
-        );
-      case InputMode.TRANSLATE_MY_TO_EN:
-        return (
-          <UrlInput
-            value={urlInput}
-            onChange={onUrlChange}
-            placeholder={UI_STRINGS_MY.URL_PLACEHOLDER}
-            label={UI_STRINGS_MY.ENTER_BURMESE_URL_PROMPT}
-          />
-        );
-      case InputMode.TRANSLATE_TEXT:
-        return <TextAreaInput value={pastedTextInput} onChange={onPastedTextChange} />;
-      default:
-        return null;
-    }
-  };
-
   return (
     <section aria-label="News Production Workspace" className="w-full">
       <div className="bg-white border border-stone-200 p-5 sm:p-8 rounded-2xl shadow-xs space-y-6">
-        {/* Section Title & Contextual Tips */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-200 pb-4">
           <h2 className="text-lg sm:text-xl font-bold font-serif text-stone-900 flex items-center gap-2.5">
             <FileText className="w-5 h-5 text-blue-700 shrink-0" />
@@ -159,12 +109,12 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
           </button>
         </div>
 
-        {/* Source Mode Selector */}
-        <div className="space-y-3">
+        {/* 1. Input Source Selector: URL or Copied Texts */}
+        <div className="space-y-4">
           <p className="text-xs font-semibold text-stone-600 font-sans">
-            သတင်းရင်းမြစ် အမျိုးအစား ရွေးချယ်ပါ
+            သတင်းရင်းမြစ် ရွေးချယ်ပါ (Input: URL သို့မဟုတ် Copied Texts)
           </p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {INPUT_MODE_TABS.map(({ mode, label, icon: Icon }) => {
               const isSelected = selectedInputMode === mode;
               return (
@@ -173,79 +123,88 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
                   type="button"
                   onClick={() => onInputModeChange(mode)}
                   aria-pressed={isSelected}
-                  className={`min-h-[68px] flex flex-col items-center justify-center px-3 py-2.5 rounded-xl border text-center transition-colors cursor-pointer ${
+                  className={`min-h-[56px] flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl border text-center transition-colors cursor-pointer ${
                     isSelected
                       ? 'bg-blue-600 border-blue-600 text-white font-semibold shadow-xs'
                       : 'bg-stone-50/70 border-stone-200 text-stone-700 hover:bg-stone-100 hover:border-stone-300'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 mb-1.5 shrink-0 ${isSelected ? 'text-white' : 'text-stone-500'}`} />
-                  <span className="text-xs font-sans leading-snug">{label}</span>
+                  <Icon className={`w-4 h-4 shrink-0 ${isSelected ? 'text-white' : 'text-stone-500'}`} />
+                  <span className="text-xs sm:text-sm font-sans whitespace-nowrap">{label}</span>
                 </button>
               );
             })}
           </div>
-        </div>
 
-        {/* Active Source Input */}
-        <div className="pt-5 border-t border-stone-200">{renderInputs()}</div>
-
-        {/* Script Length, Tone, Genre & SEO Controls */}
-        {selectedInputMode !== InputMode.TRANSLATE_TEXT && (
-          <div className="pt-5 border-t border-stone-200 space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <ScriptLengthSelector
-                selectedLength={selectedScriptLength}
-                onLengthChange={onScriptLengthChange}
+          <div className="pt-2">
+            {selectedInputMode === InputMode.URL ? (
+              <UrlInput
+                value={urlInput}
+                onChange={onUrlChange}
+                label={UI_STRINGS_MY.ENTER_URL_PROMPT}
+                placeholder={UI_STRINGS_MY.URL_PLACEHOLDER}
               />
-              <ScriptToneSelector
-                selectedTone={selectedScriptTone}
-                onToneChange={onScriptToneChange}
-              />
-            </div>
-
-            {selectedInputMode !== InputMode.TRANSLATE_MY_TO_EN && (
-              <ScriptTypeSelector
-                selectedType={selectedScriptType}
-                onTypeChange={onScriptTypeChange}
+            ) : (
+              <TextAreaInput
+                value={copiedTextInput}
+                onChange={onCopiedTextChange}
+                label={UI_STRINGS_MY.PASTE_TEXT_PROMPT}
+                placeholder={UI_STRINGS_MY.PASTE_TEXT_PLACEHOLDER}
               />
             )}
-
-            <div className="pt-4 border-t border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <label className="flex items-center cursor-pointer min-h-[44px] group">
-                <div className="relative shrink-0">
-                  <input
-                    type="checkbox"
-                    className="sr-only peer"
-                    checked={useSEO}
-                    onChange={onToggleSEO}
-                  />
-                  <div
-                    className={`w-11 h-6 rounded-full transition-colors ${
-                      useSEO ? 'bg-blue-600' : 'bg-stone-300'
-                    }`}
-                  />
-                  <div
-                    className={`absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform shadow-xs ${
-                      useSEO ? 'translate-x-5' : ''
-                    }`}
-                  />
-                </div>
-                <span className="ml-3 text-sm font-semibold text-stone-800 font-sans group-hover:text-blue-700 transition-colors">
-                  SEO ရှာဖွေမှု အကောင်းဆုံးပြင်ဆင်မည် (SEO Opt-In)
-                </span>
-              </label>
-              <button
-                type="button"
-                onClick={onOpenSeoTips}
-                className="self-start sm:self-auto min-h-[40px] text-xs text-blue-700 hover:text-blue-800 hover:underline font-sans font-semibold cursor-pointer inline-flex items-center gap-1.5"
-              >
-                <Lightbulb className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>SEO လမ်းညွှန် ဖတ်ရှုရန်</span>
-              </button>
-            </div>
           </div>
-        )}
+        </div>
+
+        {/* 2. Content Type: News Post vs Video Voice-Over Script */}
+        <div className="pt-5 border-t border-stone-200">
+          <ScriptTypeSelector
+            selectedType={selectedContentType}
+            onTypeChange={onContentTypeChange}
+          />
+        </div>
+
+        {/* 3. Content Length & Reporting Style: Type-1, Type-2, Type-3 + Standard/Long Form */}
+        <ScriptLengthSelector
+          selectedStyle={selectedContentStyle}
+          onStyleChange={onContentStyleChange}
+          selectedLength={selectedOutputLength}
+          onLengthChange={onOutputLengthChange}
+        />
+
+        {/* 4. SEO Optimization Toggle */}
+        <div className="pt-4 border-t border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <label className="flex items-center cursor-pointer min-h-[44px] group">
+            <div className="relative shrink-0">
+              <input
+                type="checkbox"
+                className="sr-only peer"
+                checked={useSEO}
+                onChange={onToggleSEO}
+              />
+              <div
+                className={`w-11 h-6 rounded-full transition-colors ${
+                  useSEO ? 'bg-blue-600' : 'bg-stone-300'
+                }`}
+              />
+              <div
+                className={`absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform shadow-xs ${
+                  useSEO ? 'translate-x-5' : ''
+                }`}
+              />
+            </div>
+            <span className="ml-3 text-sm font-semibold text-stone-800 font-sans group-hover:text-blue-700 transition-colors">
+              {UI_STRINGS_MY.SEO_OPTIMIZATION_TOGGLE}
+            </span>
+          </label>
+          <button
+            type="button"
+            onClick={onOpenSeoTips}
+            className="self-start sm:self-auto min-h-[40px] text-xs text-blue-700 hover:text-blue-800 hover:underline font-sans font-semibold cursor-pointer inline-flex items-center gap-1.5"
+          >
+            <Lightbulb className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>SEO လမ်းညွှန် ဖတ်ရှုရန်</span>
+          </button>
+        </div>
 
         {/* API Diagnostics Row */}
         <div className="pt-5 border-t border-stone-200 space-y-3">
@@ -279,8 +238,8 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
 
         {error && <ErrorMessage message={error} onOpenSettings={onOpenSettings} />}
 
-        {/* Primary Action CTA */}
-        <div className="pt-2">
+        {/* Primary Action CTA + Standalone SEO Title & Bulletins Generators */}
+        <div className="pt-2 space-y-3">
           <button
             type="button"
             onClick={onGenerateScript}
@@ -291,6 +250,36 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
             <Sparkles className="w-4 h-4 shrink-0" />
             <span>{buttonText}</span>
           </button>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={onGenerateTitles}
+              disabled={isSeoToolsDisabled}
+              className="min-h-[44px] bg-stone-50 hover:bg-stone-100 disabled:bg-stone-50 disabled:text-stone-400 text-stone-800 border border-stone-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-sans font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            >
+              <Heading className="w-4 h-4 text-blue-700 shrink-0" />
+              <span>
+                {isGeneratingTitles
+                  ? UI_STRINGS_MY.GENERATING_TITLES_BUTTON
+                  : UI_STRINGS_MY.GENERATE_TITLES_BUTTON}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onGenerateBulletins}
+              disabled={isSeoToolsDisabled}
+              className="min-h-[44px] bg-stone-50 hover:bg-stone-100 disabled:bg-stone-50 disabled:text-stone-400 text-stone-800 border border-stone-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-sans font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            >
+              <ListChecks className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span>
+                {isGeneratingBulletins
+                  ? UI_STRINGS_MY.GENERATING_BULLETINS_BUTTON
+                  : UI_STRINGS_MY.GENERATE_BULLETINS_BUTTON}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
     </section>
