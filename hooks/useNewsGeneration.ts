@@ -18,8 +18,15 @@ import {
   TranslationEngineOption,
   TranslationEngineHealth,
   TranslationFailoverInfo,
+  GeneratedHistoryItem,
 } from '../types';
 import { UI_STRINGS_MY } from '../constants';
+import {
+  cleanExpiredHistory,
+  saveGenerationHistoryItem,
+  updateGenerationHistoryItem,
+  extractHeadlineOrSnippet,
+} from '../services/historyService';
 import {
   generateNewsContent,
   resolveContentForSeoTools,
@@ -101,6 +108,7 @@ export function useNewsGeneration({
   const [modelPoolHealth, setModelPoolHealth] = useState<ModelHealthSnapshot[]>([]);
   const [translationEngineHealth, setTranslationEngineHealth] =
     useState<TranslationEngineHealth | null>(null);
+  const [currentHistoryId, setCurrentHistoryId] = useState<string | null>(null);
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isGeneratingTitles, setIsGeneratingTitles] = useState<boolean>(false);
@@ -124,6 +132,7 @@ export function useNewsGeneration({
 
   useEffect(() => {
     refreshModelPoolHealth();
+    cleanExpiredHistory();
   }, [refreshModelPoolHealth]);
 
   const handlePreferredModelChange = useCallback((model: PreferredModelOption) => {
@@ -303,11 +312,12 @@ export function useNewsGeneration({
         setGroundingSources(response.sources || null);
         setWasServedFromCache(!!response.fromCache);
         setLastTranslationEngineInfo(response.translationEngineInfo || null);
-        setGenerationMetadata({
+        const resolvedGenMeta: GenerationMetadata = {
           generatedAt: formatExportDateTime(new Date()),
           sourceLink: resolvedSourceLink,
           username: resolvedUsername,
-        });
+        };
+        setGenerationMetadata(resolvedGenMeta);
         setError(null);
         announceFailoverIfSwitched(response.modelInfo);
         if (response.translationEngineInfo?.switched && !response.modelInfo?.switched) {
@@ -317,29 +327,74 @@ export function useNewsGeneration({
           );
         }
 
+        // Store into local generation history immediately (retaining last 10, 48hr auto-expiry)
+        const savedHistoryItem = saveGenerationHistoryItem({
+          headlineOrSnippet: extractHeadlineOrSnippet(response.script),
+          script: response.script,
+          intermediateTranslation: response.intermediateTranslation || undefined,
+          outputLanguage,
+          contentType: selectedContentType,
+          contentStyle: selectedContentStyle,
+          outputLength: selectedOutputLength,
+          groundingSources: response.sources || undefined,
+          modelInfo: response.modelInfo || undefined,
+          translationEngineInfo: response.translationEngineInfo || undefined,
+          generationMetadata: resolvedGenMeta,
+          sourceInputPreview: sourceValue,
+        });
+        setCurrentHistoryId(savedHistoryItem.id);
+
         const cleanBodyForTools = response.script.split(/\n\n---\n/)[0];
+
+        let generatedCategory: string | undefined;
+        let generatedSeo: SEOData | undefined;
+        let generatedTitles: NewsTitleGeneratorResult | undefined;
+        let generatedBulletins: NewsBulletinsGeneratorResult | undefined;
 
         const sideTasks: Promise<void>[] = [
           categorizeNews(cleanBodyForTools, outputLanguage)
-            .then((cat) => setCategory(cat))
+            .then((cat) => {
+              setCategory(cat);
+              generatedCategory = cat || undefined;
+            })
             .catch((catErr) => console.error('Categorization failed:', catErr)),
         ];
 
         if (useSEO) {
           sideTasks.push(
             generateSEOMetadata(cleanBodyForTools, outputLanguage)
-              .then((seo) => setSeoData(seo || null))
+              .then((seo) => {
+                setSeoData(seo || null);
+                if (seo) generatedSeo = seo;
+              })
               .catch((seoErr) => console.error('SEO generation failed:', seoErr)),
             generateNewsTitles(cleanBodyForTools, customGlossary, outputLanguage)
-              .then((res) => setTitlesResult(res))
+              .then((res) => {
+                setTitlesResult(res);
+                generatedTitles = res;
+              })
               .catch((err) => console.error('Title generator failed:', err)),
             generateNewsBulletins(cleanBodyForTools, customGlossary, outputLanguage)
-              .then((res) => setBulletinsResult(res))
+              .then((res) => {
+                setBulletinsResult(res);
+                generatedBulletins = res;
+              })
               .catch((err) => console.error('Bulletins generator failed:', err))
           );
         }
 
         await Promise.all(sideTasks);
+
+        // Update the stored history entry with async side-task results
+        updateGenerationHistoryItem(savedHistoryItem.id, {
+          category: generatedCategory,
+          seoData: generatedSeo,
+          titlesResult: generatedTitles,
+          bulletinsResult: generatedBulletins,
+          headlineOrSnippet:
+            generatedTitles?.titles?.[0]?.title || extractHeadlineOrSnippet(response.script),
+        });
+
         refreshModelPoolHealth();
       } else {
         setError(`${UI_STRINGS_MY.ERROR_GENERATING_SCRIPT} (သက်ဆိုင်ရာ အကြောင်းအရာ ပြန်လည်မရရှိပါ)`);
@@ -484,6 +539,11 @@ export function useNewsGeneration({
         proofreadScript(generatedScript, customGlossary, outputLanguage)
       );
       setProofreadScriptContent(editedScript);
+      if (currentHistoryId && editedScript) {
+        updateGenerationHistoryItem(currentHistoryId, {
+          proofreadScriptContent: editedScript,
+        });
+      }
       notify(
         outputLanguage === OutputLanguageMode.ENGLISH
           ? 'English Copy-Edit နှင့် Mizzima စံနှုန်း စစ်ဆေးပြီးပါပြီ။'
@@ -507,6 +567,7 @@ export function useNewsGeneration({
     notify,
     customGlossary,
     outputLanguage,
+    currentHistoryId,
     refreshModelPoolHealth,
   ]);
 
@@ -522,6 +583,11 @@ export function useNewsGeneration({
         extractKeywords(mainScriptContent, outputLanguage)
       );
       setExtractedKeywords(keywords);
+      if (currentHistoryId && keywords) {
+        updateGenerationHistoryItem(currentHistoryId, {
+          extractedKeywords: keywords,
+        });
+      }
       refreshModelPoolHealth();
     } catch (e: any) {
       console.error('Keyword extraction error:', e);
@@ -537,8 +603,47 @@ export function useNewsGeneration({
     isExtractingKeywords,
     executeWithCreditCheck,
     outputLanguage,
+    currentHistoryId,
     refreshModelPoolHealth,
   ]);
+
+  const handleLoadHistoryItem = useCallback(
+    (item: GeneratedHistoryItem) => {
+      setError(null);
+      setCurrentHistoryId(item.id);
+      setGeneratedScript(item.script);
+      setIntermediateTranslation(item.intermediateTranslation || null);
+      setGroundingSources(item.groundingSources || null);
+      setProofreadScriptContent(item.proofreadScriptContent || null);
+      setExtractedKeywords(item.extractedKeywords || null);
+      setSeoData(item.seoData || null);
+      setTitlesResult(item.titlesResult || null);
+      setBulletinsResult(item.bulletinsResult || null);
+      setCategory(item.category || null);
+      setOutputLanguage(item.outputLanguage);
+      setSelectedContentType(item.contentType);
+      setSelectedContentStyle(item.contentStyle);
+      setSelectedOutputLength(item.outputLength);
+      setLastModelInfo(item.modelInfo || null);
+      setLastTranslationEngineInfo(item.translationEngineInfo || null);
+      setGenerationMetadata(item.generationMetadata || null);
+      setWasServedFromCache(false);
+
+      const src = item.sourceInputPreview || '';
+      if (src.startsWith('http://') || src.startsWith('https://')) {
+        setSelectedInputMode(InputMode.URL);
+        setUrlInput(src);
+        setCopiedTextInput('');
+      } else {
+        setSelectedInputMode(InputMode.COPIED_TEXT);
+        setCopiedTextInput(src);
+        setUrlInput('');
+      }
+
+      notify('ယခင်ထုတ်လုပ်ထားသော သတင်းမူကြမ်းကို သတင်းခန်းသို့ ပြန်လည်ဆွဲယူလိုက်ပါပြီ။', 'success');
+    },
+    [notify]
+  );
 
   const handleClearCache = useCallback(() => {
     clearAppCache();
@@ -715,5 +820,7 @@ export function useNewsGeneration({
     isSeoToolsDisabled,
     getButtonText,
     downloadFile,
+    handleLoadHistoryItem,
+    currentHistoryId,
   };
 }

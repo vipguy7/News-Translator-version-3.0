@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Lightbulb, Search, X, ShieldCheck } from 'lucide-react';
+import MaterialIcon from './MaterialIcon';
 
 export type ModuleTipType =
   | 'url'
@@ -149,14 +149,14 @@ const ModuleTipsModal: React.FC<ModuleTipsModalProps> = ({
       aria-modal="true"
       aria-labelledby="tips-modal-title"
     >
-      <div className="w-full max-w-4xl bg-white border border-stone-200 rounded-t-2xl sm:rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[92vh] animate-fade-in">
+      <div className="w-full max-w-4xl bg-white border border-stone-200 rounded-t-2xl sm:rounded-[4px] shadow-xl overflow-hidden flex flex-col max-h-[92vh] animate-fade-in">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-stone-200 px-6 py-4 gap-3 bg-stone-50">
           <div className="space-y-0.5">
             <h3
               id="tips-modal-title"
               className="text-lg font-bold font-serif text-stone-900 flex items-center gap-2"
             >
-              <Lightbulb className="w-5 h-5 text-amber-600 shrink-0" />
+              <MaterialIcon name="lightbulb" size={20} className="text-amber-600 shrink-0" />
               <span>လုပ်ဆောင်ချက်ဆိုင်ရာ လမ်းညွှန်ချက်များ</span>
             </h3>
             <p className="text-xs text-stone-600 font-sans">
@@ -166,13 +166,15 @@ const ModuleTipsModal: React.FC<ModuleTipsModalProps> = ({
 
           <div className="flex items-center gap-3 w-full sm:w-auto">
             <div className="relative flex-1 sm:w-64">
-              <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-stone-400 flex items-center">
+                <MaterialIcon name="search" size={16} />
+              </span>
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="လမ်းညွှန် ရှာဖွေရန်..."
-                className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-xs bg-white border border-stone-300 rounded-xl text-stone-900 placeholder-stone-400 focus:outline-none focus:border-blue-600 font-sans"
+                className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-xs bg-white border border-stone-300 rounded-[4px] text-stone-900 placeholder-stone-400 focus:outline-none focus:border-blue-600 font-sans"
               />
             </div>
 
@@ -180,9 +182,9 @@ const ModuleTipsModal: React.FC<ModuleTipsModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close tips modal"
-              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 transition-colors cursor-pointer shrink-0"
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-[4px] text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 transition-colors cursor-pointer shrink-0"
             >
-              <X className="w-5 h-5" />
+              <MaterialIcon name="close" size={20} />
             </button>
           </div>
         </div>
@@ -196,9 +198,9 @@ const ModuleTipsModal: React.FC<ModuleTipsModalProps> = ({
                   key={tip.id}
                   type="button"
                   onClick={() => setSelectedModule(tip.id)}
-                  className={`min-h-[40px] px-3 py-2 rounded-xl text-left text-xs font-sans font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`min-h-[40px] px-3 py-2 rounded-[4px] text-left text-xs font-sans font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isSelected
-                      ? 'bg-blue-600 text-white font-semibold shadow-xs'
+                      ? 'bg-[#1a1a1a] text-white font-medium shadow-xs'
                       : 'text-stone-700 hover:bg-stone-200/60 hover:text-stone-900'
                   }`}
                 >
@@ -214,7 +216,7 @@ const ModuleTipsModal: React.FC<ModuleTipsModalProps> = ({
               <p className="text-sm text-stone-700 leading-relaxed">{currentTip.description}</p>
             </div>
 
-            <div className="p-4 bg-stone-50 border border-stone-200 rounded-xl space-y-1.5">
+            <div className="p-4 bg-stone-50 border border-stone-200 rounded-[4px] space-y-1.5">
               <h5 className="text-xs font-bold uppercase tracking-wider text-stone-700">
                 အလုပ်လုပ်ပုံ (How It Works)
               </h5>
@@ -234,8 +236,8 @@ const ModuleTipsModal: React.FC<ModuleTipsModalProps> = ({
               </ul>
             </div>
 
-            <div className="p-4 bg-blue-50/70 border border-blue-200 rounded-xl flex items-start gap-2.5">
-              <ShieldCheck className="w-5 h-5 text-blue-700 shrink-0 mt-0.5" />
+            <div className="p-4 bg-blue-50/70 border border-blue-200 rounded-[4px] flex items-start gap-2.5">
+              <MaterialIcon name="verified_user" size={20} className="text-blue-700 shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <h5 className="text-xs font-bold text-blue-900">Mizzima Policy &amp; Safety</h5>
                 <p className="text-xs text-blue-950/90 leading-relaxed">
@@ -250,9 +252,9 @@ const ModuleTipsModal: React.FC<ModuleTipsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-6 py-2 bg-stone-900 hover:bg-stone-800 text-white rounded-xl text-sm font-semibold font-sans cursor-pointer transition-colors"
+            className="md2-btn md2-btn-contained min-h-[40px] px-6 py-2 bg-[#1a1a1a] hover:bg-[#b41e1e] text-white rounded-[4px] text-sm font-semibold font-sans cursor-pointer transition-colors shadow-xs"
           >
-            ပိတ်မည်
+            Close
           </button>
         </div>
       </div>

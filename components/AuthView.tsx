@@ -97,10 +97,10 @@ const AuthView: React.FC<AuthViewProps> = ({
                       setIsForgotPasswordMode(false);
                       setAuthError(null);
                     }}
-                    className="w-full min-h-[48px] bg-[#1a1a1a] hover:bg-[#b41e1e] text-white px-5 py-3 text-sm font-semibold rounded-[2px] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer font-sans"
+                    className="md2-btn md2-btn-contained w-full min-h-[44px] bg-[#1a1a1a] hover:bg-[#b41e1e] text-white px-5 py-2.5 text-sm font-semibold rounded-[4px] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer font-sans shadow-xs"
                   >
                     <ArrowLeft className="w-4 h-4" />
-                    <span>အကောင့်ဝင်ရန် မျက်နှာပြင်သို့ ပြန်သွားမည်</span>
+                    <span>Back to Sign In</span>
                   </button>
                 </div>
               ) : (
@@ -140,10 +140,10 @@ const AuthView: React.FC<AuthViewProps> = ({
                     <button
                       type="submit"
                       disabled={isSubmittingAuth}
-                      className="w-full min-h-[48px] bg-[#1a1a1a] hover:bg-[#b41e1e] disabled:bg-stone-300 disabled:text-stone-500 text-white px-5 py-3 text-sm font-semibold rounded-[2px] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer font-sans"
+                      className="md2-btn md2-btn-contained w-full min-h-[46px] bg-[#1a1a1a] hover:bg-[#b41e1e] disabled:bg-stone-300 disabled:text-stone-500 text-white px-5 py-2.5 text-sm font-semibold rounded-[4px] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer font-sans shadow-xs"
                     >
                       {isSubmittingAuth && <IosSpinner size={15} className="text-white" label="Sending" />}
-                      <span>{isSubmittingAuth ? 'ပေးပို့နေပါသည်...' : 'လင့်ခ် ပေးပို့မည်'}</span>
+                      <span>{isSubmittingAuth ? 'Sending...' : 'Send Link'}</span>
                     </button>
 
                     <button
@@ -152,9 +152,9 @@ const AuthView: React.FC<AuthViewProps> = ({
                         setIsForgotPasswordMode(false);
                         setAuthError(null);
                       }}
-                      className="w-full min-h-[44px] bg-transparent border border-[#1a1a1a]/15 hover:bg-[#1a1a1a]/5 text-[#1a1a1a] px-4 py-2.5 text-sm font-medium rounded-[2px] transition-colors cursor-pointer font-sans"
+                      className="md2-btn md2-btn-outlined w-full min-h-[42px] bg-transparent border border-[#1a1a1a]/15 hover:bg-[#1a1a1a]/5 text-[#1a1a1a] px-4 py-2 text-sm font-medium rounded-[4px] transition-colors cursor-pointer font-sans"
                     >
-                      မလုပ်တော့ပါ၊ ပြန်ထွက်မည်
+                      Cancel
                     </button>
                   </div>
                 </form>
@@ -241,15 +241,17 @@ const AuthView: React.FC<AuthViewProps> = ({
                   <button
                     type="submit"
                     disabled={isSubmittingAuth}
-                    className="ios-pressable w-full min-h-[50px] bg-[#1a1a1a] hover:bg-[#b41e1e] disabled:bg-stone-300 disabled:text-stone-500 text-white px-5 py-3.5 text-sm font-semibold rounded-[2px] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer font-sans"
+                    className="md2-btn md2-btn-contained w-full min-h-[48px] bg-[#1a1a1a] hover:bg-[#b41e1e] disabled:bg-stone-300 disabled:text-stone-500 text-white px-5 py-3 text-sm font-semibold rounded-[4px] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer font-sans shadow-xs"
                   >
                     {isSubmittingAuth && <IosSpinner size={15} className="text-white" label="Signing in" />}
                     <span>
                       {isSubmittingAuth
-                        ? 'လုပ်ဆောင်နေပါသည်...'
+                        ? isSignUpMode
+                          ? 'Creating account...'
+                          : 'Signing in...'
                         : isSignUpMode
-                          ? 'အကောင့်အသစ် ဖွင့်ရန်'
-                          : 'App သို့ ဝင်ရောက်ရန်'}
+                          ? 'Sign Up'
+                          : 'Sign In'}
                     </span>
                   </button>
 
@@ -263,12 +265,12 @@ const AuthView: React.FC<AuthViewProps> = ({
                     type="button"
                     onClick={onGoogleSignIn}
                     disabled={isGoogleSigningIn}
-                    className="ios-pressable w-full min-h-[48px] bg-transparent border border-[#1a1a1a]/15 hover:bg-[#1a1a1a]/5 disabled:opacity-50 text-[#1a1a1a] px-4 py-3 text-sm font-medium rounded-[2px] transition-colors inline-flex items-center justify-center gap-3 cursor-pointer font-sans"
+                    className="md2-btn md2-btn-outlined w-full min-h-[46px] bg-transparent border border-[#1a1a1a]/15 hover:bg-[#1a1a1a]/5 disabled:opacity-50 text-[#1a1a1a] px-4 py-2.5 text-sm font-medium rounded-[4px] transition-colors inline-flex items-center justify-center gap-3 cursor-pointer font-sans"
                   >
                     {isGoogleSigningIn ? (
                       <>
                         <IosSpinner size={16} className="text-[#b41e1e]" label="Google Sign-In" />
-                        <span>Google ချိတ်ဆက်နေပါသည်...</span>
+                        <span>Connecting Google...</span>
                       </>
                     ) : (
                       <>
@@ -290,7 +292,7 @@ const AuthView: React.FC<AuthViewProps> = ({
                             d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
                           />
                         </svg>
-                        <span>Google အကောင့်ဖြင့် ဝင်မည်</span>
+                        <span>Sign in with Google</span>
                       </>
                     )}
                   </button>
@@ -306,8 +308,8 @@ const AuthView: React.FC<AuthViewProps> = ({
                     className="text-xs text-[#1a1a1a]/65 hover:text-[#b41e1e] underline underline-offset-4 cursor-pointer py-1 font-sans transition-colors"
                   >
                     {isSignUpMode
-                      ? 'အကောင့်ရှိပြီးသားလား? အကောင့်ဝင်ရန် ဤနေရာကို နှိပ်ပါ'
-                      : 'အကောင့်အသစ် ဖွင့်ရန် ဤနေရာကို နှိပ်ပါ'}
+                      ? 'Already have an account? Sign In'
+                      : "Don't have an account? Sign Up"}
                   </button>
                 </div>
               </form>

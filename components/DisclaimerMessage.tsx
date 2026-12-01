@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Info, ChevronDown, ChevronUp } from 'lucide-react';
+import MaterialIcon from './MaterialIcon';
 import { UI_STRINGS_MY } from '../constants';
 
 const DisclaimerMessage: React.FC = () => {
@@ -18,14 +18,14 @@ const DisclaimerMessage: React.FC = () => {
         className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#f7f5f0] transition-colors cursor-pointer"
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <Info className="w-4 h-4 text-[#b41e1e] shrink-0" />
+          <MaterialIcon name="info" size={18} className="text-[#b41e1e] shrink-0" />
           <span id="disclaimer-heading" className="text-xs sm:text-sm font-bold font-serif text-[#1a1a1a] truncate">
             {UI_STRINGS_MY.DISCLAIMER_HEADING} · မူရင်းသတင်းရင်းမြစ်နှင့် တိုက်ဆိုင်စစ်ဆေးရန်
           </span>
         </div>
         <span className="inline-flex items-center gap-1 text-xs font-sans font-medium text-stone-500 shrink-0">
-          <span>{expanded ? 'ပိတ်မည်' : 'ဖတ်ရန်'}</span>
-          {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          <span>{expanded ? 'Collapse' : 'Read Guide'}</span>
+          <MaterialIcon name={expanded ? 'expand_less' : 'expand_more'} size={18} />
         </span>
       </button>
 

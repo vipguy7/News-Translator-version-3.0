@@ -193,3 +193,27 @@ export interface AuthorizedEditorRecord {
   displayName?: string;
   addedByUid: string;
 }
+
+export interface GeneratedHistoryItem {
+  id: string;
+  timestamp: number;
+  expiresAt: number;
+  headlineOrSnippet: string;
+  script: string;
+  intermediateTranslation?: string;
+  outputLanguage: OutputLanguageMode;
+  contentType: ScriptType;
+  contentStyle: ContentStyleType;
+  outputLength: OutputLengthMode;
+  category?: string;
+  seoData?: SEOData;
+  titlesResult?: NewsTitleGeneratorResult;
+  bulletinsResult?: NewsBulletinsGeneratorResult;
+  groundingSources?: GroundingChunk[];
+  modelInfo?: ModelFailoverInfo;
+  translationEngineInfo?: TranslationFailoverInfo;
+  generationMetadata?: GenerationMetadata;
+  proofreadScriptContent?: string;
+  extractedKeywords?: string[];
+  sourceInputPreview: string;
+}

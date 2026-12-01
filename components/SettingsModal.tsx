@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Key, Trash2, Eye, EyeOff, ExternalLink } from 'lucide-react';
+import MaterialIcon from './MaterialIcon';
 import { UI_STRINGS_MY } from '../constants';
 
 interface SettingsModalProps {
@@ -32,11 +32,11 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
       aria-modal="true"
       aria-labelledby="settings-modal-title"
     >
-      <div className="w-full max-w-lg bg-white border border-stone-200 rounded-t-2xl sm:rounded-2xl shadow-xl overflow-hidden animate-fade-in max-h-[92vh] flex flex-col">
+      <div className="w-full max-w-lg bg-white border border-stone-200 rounded-t-2xl sm:rounded-[4px] shadow-xl overflow-hidden animate-fade-in max-h-[92vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-stone-200 bg-stone-50">
           <div className="flex items-center gap-2">
-            <Key className="w-5 h-5 text-blue-700" />
+            <MaterialIcon name="key" size={20} className="text-blue-700" />
             <h3 id="settings-modal-title" className="text-lg font-bold text-stone-900 font-serif">
               ဆက်တင်များ (Settings)
             </h3>
@@ -45,9 +45,9 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close settings"
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 transition-colors cursor-pointer"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-[4px] text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <MaterialIcon name="close" size={20} />
           </button>
         </div>
 
@@ -68,21 +68,21 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                 type={showKey ? 'text' : 'password'}
                 value={tempApiKey}
                 onChange={(e) => setTempApiKey(e.target.value)}
-                className="w-full min-h-[44px] bg-white border border-stone-300 rounded-xl pl-4 pr-11 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+                className="w-full min-h-[44px] bg-white border border-stone-300 rounded-[4px] pl-4 pr-11 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:outline-none focus:border-blue-600 font-mono"
                 placeholder="AIzaSy..."
               />
               <button
                 type="button"
                 onClick={() => setShowKey((prev) => !prev)}
                 aria-label={showKey ? 'Hide API key' : 'Show API key'}
-                className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] flex items-center justify-center text-stone-500 hover:text-stone-800 rounded-lg cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] flex items-center justify-center text-stone-500 hover:text-stone-800 rounded-[4px] cursor-pointer"
               >
-                {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                <MaterialIcon name={showKey ? 'visibility_off' : 'visibility'} size={18} />
               </button>
             </div>
           </div>
 
-          <div className="bg-stone-50 p-4 rounded-xl border border-stone-200 space-y-2">
+          <div className="bg-stone-50 p-4 rounded-[4px] border border-stone-200 space-y-2">
             <h4 className="text-xs font-bold text-stone-900">
               အခမဲ့ Gemini API Key ရယူနည်း
             </h4>
@@ -96,7 +96,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                   className="text-blue-700 hover:underline inline-flex items-center gap-0.5 font-medium"
                 >
                   aistudio.google.com
-                  <ExternalLink className="w-3 h-3" />
+                  <MaterialIcon name="open_in_new" size={14} />
                 </a>
                 ) သို့ သွားရောက်ပါ။
               </li>
@@ -113,10 +113,10 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
             <button
               type="button"
               onClick={onClearCache}
-              className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 border border-stone-300 bg-white hover:bg-stone-100 text-stone-800 rounded-xl text-xs font-semibold cursor-pointer transition-colors shrink-0"
+              className="md2-btn md2-btn-outlined min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 border border-stone-300 bg-white hover:bg-stone-100 text-stone-800 rounded-[4px] text-xs font-medium cursor-pointer transition-colors shrink-0"
             >
-              <Trash2 className="w-3.5 h-3.5 text-stone-600" />
-              <span>{UI_STRINGS_MY.CLEAR_CACHE_BUTTON.replace(' (Clear Cache)', '')}</span>
+              <MaterialIcon name="delete_outline" size={16} className="text-stone-600" />
+              <span>Clear Cache</span>
             </button>
           </div>
         </div>
@@ -126,17 +126,17 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2 bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 rounded-xl text-sm font-semibold font-sans cursor-pointer transition-colors"
+            className="md2-btn md2-btn-outlined min-h-[40px] px-4 py-2 bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 rounded-[4px] text-xs sm:text-sm font-semibold font-sans cursor-pointer transition-colors"
           >
-            ပိတ်မည်
+            Close
           </button>
           <button
             type="button"
             onClick={onSaveApiKey}
             disabled={isSavingKey}
-            className="min-h-[44px] px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-stone-300 text-white rounded-xl text-sm font-semibold font-sans cursor-pointer transition-colors"
+            className="md2-btn md2-btn-contained min-h-[40px] px-5 py-2 bg-[#1a1a1a] hover:bg-[#b41e1e] disabled:bg-stone-300 text-white rounded-[4px] text-xs sm:text-sm font-semibold font-sans cursor-pointer transition-colors shadow-xs"
           >
-            {isSavingKey ? 'သိမ်းဆည်းနေပါသည်...' : 'သိမ်းဆည်းမည်'}
+            {isSavingKey ? 'Saving...' : 'Save API Key'}
           </button>
         </div>
       </div>

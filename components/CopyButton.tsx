@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { IosAnimatedCopyIcon, IosCheckIcon } from './IosSpinner';
+import MaterialIcon from './MaterialIcon';
 
 export interface CopyButtonProps {
   textToCopy: string;
@@ -44,8 +44,8 @@ async function writeTextToClipboard(text: string): Promise<boolean> {
 const CopyButton: React.FC<CopyButtonProps> = ({
   textToCopy,
   label = 'Copy',
-  copiedLabel = 'ကူးယူပြီး',
-  toastMessage = 'Clipboard သို့ ကူးယူပြီးပါပြီ။',
+  copiedLabel = 'Copied',
+  toastMessage = 'Copied to clipboard!',
   onNotify,
   variant = 'subtle',
   className = '',
@@ -64,7 +64,7 @@ const CopyButton: React.FC<CopyButtonProps> = ({
 
   const handleCopyClick = async () => {
     if (!textToCopy.trim()) {
-      onNotify?.('ကူးယူရန် စာသားမရှိသေးပါ။', 'info');
+      onNotify?.('No text to copy yet.', 'info');
       return;
     }
 
@@ -79,40 +79,42 @@ const CopyButton: React.FC<CopyButtonProps> = ({
         setCopied(false);
       }, 2000);
     } else {
-      onNotify?.('Clipboard သို့ ကူးယူ၍မရပါ။ Browser ခွင့်ပြုချက်ကို စစ်ဆေးပါ။', 'error');
+      onNotify?.('Failed to copy to clipboard.', 'error');
     }
   };
 
   const baseStyles =
     variant === 'primary'
       ? copied
-        ? 'min-h-[38px] px-3.5 py-1.5 bg-emerald-700 text-white rounded-[2px]'
-        : 'min-h-[38px] px-3.5 py-1.5 bg-[#1a1a1a] hover:bg-[#b41e1e] text-white rounded-[2px]'
+        ? 'min-h-[38px] px-3.5 py-1.5 bg-emerald-700 text-white rounded-[4px] shadow-xs'
+        : 'min-h-[38px] px-3.5 py-1.5 bg-[#1a1a1a] hover:bg-[#b41e1e] text-white rounded-[4px] shadow-xs'
       : variant === 'inline'
         ? copied
-          ? 'min-h-[32px] px-2.5 py-1 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-[2px]'
-          : 'min-h-[32px] px-2.5 py-1 bg-white hover:bg-[#f7f5f0] border border-[#1a1a1a]/15 text-[#1a1a1a] rounded-[2px]'
+          ? 'min-h-[32px] px-2.5 py-1 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-[4px]'
+          : 'min-h-[32px] px-2.5 py-1 bg-white hover:bg-stone-50 border border-[#1a1a1a]/15 text-[#1a1a1a] rounded-[4px]'
         : copied
-          ? 'min-h-[36px] px-3 py-1.5 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-[2px]'
-          : 'min-h-[36px] px-3 py-1.5 bg-[#f7f5f0] hover:bg-[#1a1a1a]/10 border border-[#1a1a1a]/15 text-[#1a1a1a] rounded-[2px]';
+          ? 'min-h-[36px] px-3 py-1.5 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-[4px]'
+          : 'min-h-[36px] px-3 py-1.5 bg-[#f7f5f0] hover:bg-stone-200 border border-[#1a1a1a]/15 text-[#1a1a1a] rounded-[4px]';
 
   return (
     <button
       type="button"
       onClick={handleCopyClick}
       aria-label={ariaLabel || label}
-      className={`copy-btn-interactive ios-pressable inline-flex items-center justify-center gap-1.5 text-xs font-sans font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${baseStyles} ${className}`}
+      className={`md2-btn inline-flex items-center justify-center gap-1.5 text-xs font-sans font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${baseStyles} ${className}`}
     >
       {copied ? (
         <>
-          <IosCheckIcon
-            className={`w-3.5 h-3.5 shrink-0 ${variant === 'primary' ? 'text-white' : 'text-emerald-700'}`}
+          <MaterialIcon
+            name="check"
+            size={16}
+            className={variant === 'primary' ? 'text-white' : 'text-emerald-700'}
           />
           <span>{copiedLabel}</span>
         </>
       ) : (
         <>
-          <IosAnimatedCopyIcon className="w-3.5 h-3.5 shrink-0" />
+          <MaterialIcon name="content_copy" size={16} />
           <span>{label}</span>
         </>
       )}

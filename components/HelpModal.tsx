@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, BookOpen, CheckCircle2 } from 'lucide-react';
+import MaterialIcon from './MaterialIcon';
 
 interface HelpModalProps {
   isOpen: boolean;
@@ -35,10 +35,10 @@ const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
       aria-modal="true"
       aria-labelledby="help-modal-title"
     >
-      <div className="w-full max-w-3xl bg-white border border-stone-200 rounded-t-2xl sm:rounded-2xl shadow-xl flex flex-col max-h-[92vh] overflow-hidden animate-fade-in">
+      <div className="w-full max-w-3xl bg-white border border-stone-200 rounded-t-2xl sm:rounded-[4px] shadow-xl flex flex-col max-h-[92vh] overflow-hidden animate-fade-in">
         <div className="flex items-center justify-between px-6 py-4 border-b border-stone-200 bg-stone-50">
           <div className="flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-blue-700" />
+            <MaterialIcon name="menu_book" size={20} className="text-blue-700" />
             <h3 id="help-modal-title" className="text-lg font-bold text-stone-900 font-serif">
               အသုံးပြုနည်း လမ်းညွှန်
             </h3>
@@ -47,9 +47,9 @@ const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
             type="button"
             onClick={onClose}
             aria-label="Close help modal"
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 transition-colors cursor-pointer"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-[4px] text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <MaterialIcon name="close" size={20} />
           </button>
         </div>
 
@@ -62,7 +62,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
             {HELP_MODULES.map((item) => (
               <div
                 key={item.title}
-                className="p-4 bg-stone-50 rounded-xl border border-stone-200 space-y-1.5"
+                className="p-4 bg-stone-50 rounded-[4px] border border-stone-200 space-y-1.5"
               >
                 <h4 className="font-bold text-stone-900 text-sm font-serif">{item.title}</h4>
                 <p className="text-xs text-stone-600 leading-relaxed">{item.desc}</p>
@@ -70,9 +70,9 @@ const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
             ))}
           </div>
 
-          <div className="p-4 bg-blue-50/60 border border-blue-200 rounded-xl space-y-2">
+          <div className="p-4 bg-blue-50/60 border border-blue-200 rounded-[4px] space-y-2">
             <h4 className="font-bold text-blue-900 text-sm font-serif flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-blue-700" />
+              <MaterialIcon name="check_circle" size={16} className="text-blue-700" />
               မဇ္ဈိမသတင်းခန်း အရေးအသား စံနှုန်း (House Style &amp; Ethics)
             </h4>
             <ul className="list-disc pl-5 text-xs text-stone-700 space-y-1.5 leading-relaxed">
@@ -93,9 +93,9 @@ const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose }) => {
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-6 py-2 bg-stone-900 hover:bg-stone-800 text-white rounded-xl text-sm font-semibold font-sans cursor-pointer transition-colors"
+            className="md2-btn md2-btn-contained min-h-[40px] px-6 py-2 bg-[#1a1a1a] hover:bg-[#b41e1e] text-white rounded-[4px] text-sm font-semibold font-sans cursor-pointer transition-colors shadow-xs"
           >
-            နားလည်ပါပြီ (ပိတ်မည်)
+            Close
           </button>
         </div>
       </div>

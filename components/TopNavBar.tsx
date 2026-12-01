@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
-import { Menu, X } from 'lucide-react';
 import { UserProfile } from '../services/firebaseService';
-import { GlossaryRole } from '../types';
+import MaterialIcon from './MaterialIcon';
 
 interface TopNavBarProps {
   userEmail: string;
   userProfile: UserProfile | null;
-  activeView: 'newsroom' | 'glossary';
-  onChangeView: (view: 'newsroom' | 'glossary') => void;
+  activeView: 'newsroom' | 'glossary' | 'history';
+  onChangeView: (view: 'newsroom' | 'glossary' | 'history') => void;
   onOpenSettings: () => void;
   onOpenHelp: () => void;
   onOpenPolicy: () => void;
@@ -27,62 +26,80 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <header className="bg-[#fdfcfb] border-b border-[#1a1a1a]/12">
+    <header className="bg-[#fdfcfb] border-b border-[#1a1a1a]/12 shadow-xs">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
         <button
           type="button"
           onClick={() => onChangeView('newsroom')}
-          className="text-xl sm:text-2xl font-bold tracking-tight text-[#1a1a1a] font-serif whitespace-nowrap shrink-0 cursor-pointer"
+          className="text-xl sm:text-2xl font-bold tracking-tight text-[#1a1a1a] font-serif whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2"
         >
-          MZM News Writer
+          <MaterialIcon name="newspaper" size={24} className="text-[#b41e1e]" />
+          <span>MZM News Writer</span>
         </button>
 
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-6 text-sm font-medium text-[#1a1a1a]/70 font-sans"
+          className="hidden md:flex items-center gap-1 text-sm font-medium text-[#1a1a1a]/70 font-sans"
         >
           <button
             type="button"
             onClick={() => onChangeView('newsroom')}
-            className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2 ${
+            className={`md2-btn min-h-[38px] px-3 py-1.5 rounded-[4px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeView === 'newsroom'
-                ? 'text-[#b41e1e] font-semibold underline underline-offset-4'
-                : 'hover:text-[#1a1a1a]'
+                ? 'bg-[#1a1a1a] text-white font-semibold shadow-xs'
+                : 'text-[#1a1a1a]/80 hover:bg-[#1a1a1a]/5 hover:text-[#1a1a1a]'
             }`}
           >
-            သတင်းရေးသားခန်း
+            <MaterialIcon name="article" size={18} className={activeView === 'newsroom' ? 'text-white' : 'text-[#b41e1e]'} />
+            <span>Newsroom</span>
           </button>
           <button
             type="button"
             onClick={() => onChangeView('glossary')}
-            className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2 ${
+            className={`md2-btn min-h-[38px] px-3 py-1.5 rounded-[4px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeView === 'glossary'
-                ? 'text-[#b41e1e] font-semibold underline underline-offset-4'
-                : 'hover:text-[#1a1a1a]'
+                ? 'bg-[#1a1a1a] text-white font-semibold shadow-xs'
+                : 'text-[#1a1a1a]/80 hover:bg-[#1a1a1a]/5 hover:text-[#1a1a1a]'
             }`}
           >
-            ဝေါဟာရ စာကြည့်တိုက် (Glossary)
+            <MaterialIcon name="menu_book" size={18} className={activeView === 'glossary' ? 'text-white' : 'text-emerald-700'} />
+            <span>Glossary</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeView('history')}
+            className={`md2-btn min-h-[38px] px-3 py-1.5 rounded-[4px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeView === 'history'
+                ? 'bg-[#1a1a1a] text-white font-semibold shadow-xs'
+                : 'text-[#1a1a1a]/80 hover:bg-[#1a1a1a]/5 hover:text-[#1a1a1a]'
+            }`}
+          >
+            <MaterialIcon name="history" size={18} className={activeView === 'history' ? 'text-white' : 'text-amber-700'} />
+            <span>History</span>
           </button>
           <button
             type="button"
             onClick={onOpenHelp}
-            className="hover:text-[#1a1a1a] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2"
+            className="md2-btn min-h-[38px] px-3 py-1.5 rounded-[4px] text-[#1a1a1a]/80 hover:bg-[#1a1a1a]/5 hover:text-[#1a1a1a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            အသုံးပြုနည်း
+            <MaterialIcon name="help_outline" size={18} />
+            <span>Guide</span>
           </button>
           <button
             type="button"
             onClick={onOpenPolicy}
-            className="hover:text-[#1a1a1a] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2"
+            className="md2-btn min-h-[38px] px-3 py-1.5 rounded-[4px] text-[#1a1a1a]/80 hover:bg-[#1a1a1a]/5 hover:text-[#1a1a1a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            AI မူဝါဒ
+            <MaterialIcon name="policy" size={18} />
+            <span>AI Policy</span>
           </button>
           <button
             type="button"
             onClick={onOpenSettings}
-            className="hover:text-[#1a1a1a] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2"
+            className="md2-btn min-h-[38px] px-3 py-1.5 rounded-[4px] text-[#1a1a1a]/80 hover:bg-[#1a1a1a]/5 hover:text-[#1a1a1a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Settings
+            <MaterialIcon name="settings" size={18} />
+            <span>Settings</span>
           </button>
         </nav>
 
@@ -90,9 +107,10 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
           <button
             type="button"
             onClick={onSignOut}
-            className="hidden md:inline-flex items-center justify-center min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-[#1a1a1a] hover:bg-[#b41e1e] rounded-[2px] transition-colors whitespace-nowrap shrink-0 cursor-pointer font-sans"
+            className="hidden md:inline-flex items-center justify-center min-h-[38px] px-4 py-1.5 text-xs font-semibold text-white bg-[#1a1a1a] hover:bg-[#b41e1e] rounded-[4px] shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer font-sans gap-1.5"
           >
-            ထွက်မည်
+            <MaterialIcon name="logout" size={16} />
+            <span>Sign Out</span>
           </button>
 
           <button
@@ -100,9 +118,9 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-expanded={mobileMenuOpen}
             aria-label="Toggle navigation menu"
-            className="md:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-stone-200 text-stone-700 hover:bg-stone-100 transition-colors cursor-pointer"
+            className="md:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-[4px] border border-stone-200 text-stone-700 hover:bg-stone-100 transition-colors cursor-pointer"
           >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            <MaterialIcon name={mobileMenuOpen ? 'close' : 'menu'} size={22} />
           </button>
         </div>
       </div>
@@ -113,8 +131,8 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
             <p className="font-medium text-stone-900 truncate">{userEmail}</p>
             <p className="tabular-nums text-stone-600">
               {userProfile?.customApiKey
-                ? 'ကိုယ်ပိုင် API Key အသုံးပြုနေသည်'
-                : `လက်ကျန် အခမဲ့အကြိမ်ရေ: ${userProfile?.credits ?? 0} / 30`}
+                ? 'Custom Gemini API Key Active'
+                : `Daily Free Credits: ${userProfile?.credits ?? 0} / 30`}
             </p>
           </div>
 
@@ -124,11 +142,12 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
               setMobileMenuOpen(false);
               onChangeView('newsroom');
             }}
-            className={`w-full min-h-[44px] text-left px-3 py-2.5 rounded-lg text-sm font-medium font-sans cursor-pointer ${
-              activeView === 'newsroom' ? 'bg-blue-50 text-blue-800 font-semibold' : 'text-stone-700 hover:bg-stone-100'
+            className={`w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2.5 rounded-[4px] text-sm font-medium font-sans cursor-pointer ${
+              activeView === 'newsroom' ? 'bg-[#1a1a1a] text-white font-semibold' : 'text-stone-700 hover:bg-stone-100'
             }`}
           >
-            သတင်းရေးသားခန်း
+            <MaterialIcon name="article" size={18} className={activeView === 'newsroom' ? 'text-white' : 'text-[#b41e1e]'} />
+            <span>Newsroom</span>
           </button>
           <button
             type="button"
@@ -136,11 +155,25 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
               setMobileMenuOpen(false);
               onChangeView('glossary');
             }}
-            className={`w-full min-h-[44px] text-left px-3 py-2.5 rounded-lg text-sm font-medium font-sans cursor-pointer ${
-              activeView === 'glossary' ? 'bg-emerald-50 text-emerald-800 font-semibold' : 'text-stone-700 hover:bg-stone-100'
+            className={`w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2.5 rounded-[4px] text-sm font-medium font-sans cursor-pointer ${
+              activeView === 'glossary' ? 'bg-[#1a1a1a] text-white font-semibold' : 'text-stone-700 hover:bg-stone-100'
             }`}
           >
-            ဝေါဟာရ စာကြည့်တိုက် (Glossary)
+            <MaterialIcon name="menu_book" size={18} className={activeView === 'glossary' ? 'text-white' : 'text-emerald-700'} />
+            <span>Glossary</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              onChangeView('history');
+            }}
+            className={`w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2.5 rounded-[4px] text-sm font-medium font-sans cursor-pointer ${
+              activeView === 'history' ? 'bg-[#1a1a1a] text-white font-semibold' : 'text-stone-700 hover:bg-stone-100'
+            }`}
+          >
+            <MaterialIcon name="history" size={18} className={activeView === 'history' ? 'text-white' : 'text-amber-700'} />
+            <span>History</span>
           </button>
 
           <button
@@ -149,9 +182,10 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
               setMobileMenuOpen(false);
               onOpenHelp();
             }}
-            className="w-full min-h-[44px] text-left px-3 py-2.5 rounded-lg text-sm font-medium text-stone-700 hover:bg-stone-100 font-sans cursor-pointer"
+            className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2.5 rounded-[4px] text-sm font-medium text-stone-700 hover:bg-stone-100 font-sans cursor-pointer"
           >
-            အသုံးပြုနည်း လမ်းညွှန်
+            <MaterialIcon name="help_outline" size={18} />
+            <span>Guide</span>
           </button>
           <button
             type="button"
@@ -159,9 +193,10 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
               setMobileMenuOpen(false);
               onOpenPolicy();
             }}
-            className="w-full min-h-[44px] text-left px-3 py-2.5 rounded-lg text-sm font-medium text-stone-700 hover:bg-stone-100 font-sans cursor-pointer"
+            className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2.5 rounded-[4px] text-sm font-medium text-stone-700 hover:bg-stone-100 font-sans cursor-pointer"
           >
-            မဇ္ဈိမသတင်းခန်း၏ AI မူဝါဒ
+            <MaterialIcon name="policy" size={18} />
+            <span>AI Policy</span>
           </button>
           <button
             type="button"
@@ -169,9 +204,10 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
               setMobileMenuOpen(false);
               onOpenSettings();
             }}
-            className="w-full min-h-[44px] text-left px-3 py-2.5 rounded-lg text-sm font-medium text-stone-700 hover:bg-stone-100 font-sans cursor-pointer"
+            className="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2.5 rounded-[4px] text-sm font-medium text-stone-700 hover:bg-stone-100 font-sans cursor-pointer"
           >
-            Settings (API Key နှင့် Cache)
+            <MaterialIcon name="settings" size={18} />
+            <span>Settings</span>
           </button>
           <div className="pt-2 border-t border-stone-100">
             <button
@@ -180,9 +216,10 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
                 setMobileMenuOpen(false);
                 onSignOut();
               }}
-              className="w-full min-h-[44px] px-4 py-2.5 text-sm font-semibold text-white bg-stone-900 hover:bg-stone-800 rounded-lg font-sans cursor-pointer"
+              className="w-full min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#1a1a1a] hover:bg-[#b41e1e] rounded-[4px] font-sans cursor-pointer"
             >
-              အကောင့်မှ ထွက်မည်
+              <MaterialIcon name="logout" size={18} />
+              <span>Sign Out</span>
             </button>
           </div>
         </div>

@@ -1,19 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Newspaper,
-  LayoutGrid,
-  Sparkles,
-  Bookmark,
-  Link as LinkIcon,
-  TrendingUp,
-  Tag,
-  Info,
-  ShieldAlert,
-  Clock,
-  User,
-  Link2,
-} from 'lucide-react';
-import {
   GenerationMetadata,
   GroundingChunk,
   ModelFailoverInfo,
@@ -24,6 +10,7 @@ import {
 import { UI_STRINGS_MY } from '../constants';
 import CopyButton from './CopyButton';
 import { IosWaveIndicator } from './IosSpinner';
+import MaterialIcon from './MaterialIcon';
 
 interface ScriptDisplayProps {
   outputLanguage?: OutputLanguageMode;
@@ -145,7 +132,7 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#1a1a1a]/12 pb-4 gap-4">
         <div>
           <h2 className="font-serif text-2xl font-bold text-[#1a1a1a] flex items-center gap-2.5">
-            <Sparkles className="w-5 h-5 text-[#b41e1e] shrink-0" />
+            <MaterialIcon name="auto_awesome" size={20} className="text-[#b41e1e] shrink-0" />
             <span>
               {isEnglishOutput
                 ? UI_STRINGS_MY.GENERATED_ENGLISH_HEADING
@@ -192,49 +179,49 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center bg-[#f7f5f0] border border-[#1a1a1a]/12 rounded-[2px] p-1">
+          <div className="flex items-center bg-[#f7f5f0] border border-[#1a1a1a]/12 rounded-[4px] p-1">
             <button
               type="button"
               onClick={() => setActiveLayout('newspaper')}
               aria-pressed={activeLayout === 'newspaper'}
-              className={`ios-pressable min-h-[36px] px-3 py-1.5 rounded-[2px] text-xs font-sans font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`md2-btn min-h-[34px] px-3 py-1 rounded-[4px] text-xs font-sans font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeLayout === 'newspaper'
-                  ? 'bg-[#1a1a1a] text-white'
+                  ? 'bg-[#1a1a1a] text-white shadow-xs'
                   : 'text-[#1a1a1a]/75 hover:text-[#1a1a1a]'
               }`}
             >
-              <Newspaper className="w-3.5 h-3.5 shrink-0" />
-              <span>သတင်းစာပုံစံ</span>
+              <MaterialIcon name="article" size={16} />
+              <span>Newspaper</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveLayout('bento')}
               aria-pressed={activeLayout === 'bento'}
-              className={`ios-pressable min-h-[36px] px-3 py-1.5 rounded-[2px] text-xs font-sans font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`md2-btn min-h-[34px] px-3 py-1 rounded-[4px] text-xs font-sans font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeLayout === 'bento'
-                  ? 'bg-[#1a1a1a] text-white'
+                  ? 'bg-[#1a1a1a] text-white shadow-xs'
                   : 'text-[#1a1a1a]/75 hover:text-[#1a1a1a]'
               }`}
             >
-              <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
-              <span>ကတ်ပြားပုံစံ</span>
+              <MaterialIcon name="grid_view" size={16} />
+              <span>Bento Grid</span>
             </button>
           </div>
 
           <CopyButton
             textToCopy={cleanBodyText}
-            label="Body ကူးယူရန်"
-            copiedLabel="Body ကူးယူပြီး"
-            toastMessage="သတင်းစာကိုယ်ထည် (Body) ကို Clipboard သို့ ကူးယူပြီးပါပြီ။"
+            label="Copy Body"
+            copiedLabel="Copied"
+            toastMessage="News body copied to clipboard."
             onNotify={onNotify}
             variant="subtle"
           />
 
           <CopyButton
             textToCopy={buildFullCopyText()}
-            label="စာမူအပြည့်အစုံ ကူးယူရန်"
-            copiedLabel="ကူးယူပြီး"
-            toastMessage="သတင်းစာမူ အပြည့်အစုံကို Clipboard သို့ ကူးယူပြီးပါပြီ။"
+            label="Copy Full Script"
+            copiedLabel="Copied"
+            toastMessage="Full news script copied to clipboard."
             onNotify={onNotify}
             variant="primary"
           />
@@ -284,9 +271,9 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
                     return (
                       <div
                         key={idx}
-                        className="p-4 bg-amber-50 border border-amber-300 rounded-xl flex items-start gap-2.5 text-amber-950"
+                        className="p-4 bg-amber-50 border border-amber-300 rounded-[4px] flex items-start gap-2.5 text-amber-950"
                       >
-                        <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-1" />
+                        <MaterialIcon name="warning" size={16} className="text-amber-700 shrink-0 mt-0.5" />
                         <p className="myanmar-prose text-xs sm:text-sm font-medium leading-relaxed flex-1">
                           {cleaned}
                         </p>
@@ -384,8 +371,8 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
           )}
 
           {additionalInfo && (
-            <div className="p-4 bg-stone-50 border border-stone-200 rounded-xl text-xs sm:text-sm text-stone-700 font-sans whitespace-pre-wrap flex items-start gap-3">
-              <Info className="w-4 h-4 text-stone-500 shrink-0 mt-0.5" />
+            <div className="p-4 bg-stone-50 border border-stone-200 rounded-[4px] text-xs sm:text-sm text-stone-700 font-sans whitespace-pre-wrap flex items-start gap-3">
+              <MaterialIcon name="info" size={16} className="text-stone-500 shrink-0 mt-0.5" />
               <div className="space-y-1 flex-1">
                 {additionalInfo.split('\n').map((line, index) => (
                   <p key={index}>{line}</p>
@@ -413,21 +400,21 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
                 <div className="flex items-start gap-2 min-w-0">
-                  <Clock className="w-3.5 h-3.5 text-[#1a1a1a]/55 shrink-0 mt-0.5" />
+                  <MaterialIcon name="schedule" size={14} className="text-[#1a1a1a]/55 shrink-0 mt-0.5" />
                   <div className="min-w-0">
                     <span className="font-semibold text-[#1a1a1a]">Date &amp; Time: </span>
                     <span className="tabular-nums">{generationMetadata.generatedAt}</span>
                   </div>
                 </div>
                 <div className="flex items-start gap-2 min-w-0">
-                  <User className="w-3.5 h-3.5 text-[#1a1a1a]/55 shrink-0 mt-0.5" />
+                  <MaterialIcon name="person" size={14} className="text-[#1a1a1a]/55 shrink-0 mt-0.5" />
                   <div className="min-w-0 break-all">
                     <span className="font-semibold text-[#1a1a1a]">Username: </span>
                     <span>{generationMetadata.username}</span>
                   </div>
                 </div>
                 <div className="sm:col-span-2 flex items-start gap-2 min-w-0">
-                  <Link2 className="w-3.5 h-3.5 text-[#1a1a1a]/55 shrink-0 mt-0.5" />
+                  <MaterialIcon name="link" size={14} className="text-[#1a1a1a]/55 shrink-0 mt-0.5" />
                   <div className="min-w-0 break-all">
                     <span className="font-semibold text-[#1a1a1a]">Source Link: </span>
                     {generationMetadata.sourceLink ? (
@@ -451,10 +438,10 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
 
         <aside className="lg:col-span-4 space-y-5 min-w-0">
           {category && (
-            <div className="p-5 bg-stone-50 border border-stone-200 rounded-2xl space-y-3">
+            <div className="p-4 bg-stone-50 border border-stone-200 rounded-[4px] space-y-3">
               <div className="flex items-center justify-between border-b border-stone-200 pb-2.5">
                 <span className="text-xs font-sans font-bold text-stone-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <Tag className="w-4 h-4 text-blue-700 shrink-0" />
+                  <MaterialIcon name="label" size={16} className="text-blue-700 shrink-0" />
                   <span>{UI_STRINGS_MY.CATEGORIZATION_LABEL}</span>
                 </span>
                 <span className="text-xs font-sans font-bold text-blue-800">{category}</span>
@@ -476,9 +463,9 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
           )}
 
           {singleSeoData && (
-            <div className="p-5 bg-stone-50 border border-stone-200 rounded-2xl space-y-4">
+            <div className="p-4 bg-stone-50 border border-stone-200 rounded-[4px] space-y-4">
               <div className="flex items-center gap-2 border-b border-stone-200 pb-2.5">
-                <TrendingUp className="w-4 h-4 text-emerald-700 shrink-0" />
+                <MaterialIcon name="trending_up" size={18} className="text-emerald-700 shrink-0" />
                 <h3 className="font-serif text-sm font-bold text-stone-900">SEO Optimizations</h3>
               </div>
 
@@ -496,7 +483,7 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
                       variant="inline"
                     />
                   </div>
-                  <div className="bg-white border border-stone-200 p-3 rounded-xl">
+                  <div className="bg-white border border-stone-200 p-3 rounded-[4px]">
                     <p className="text-xs sm:text-sm text-stone-900 font-serif font-medium leading-relaxed">
                       {singleSeoData.optimizedTitle}
                     </p>
@@ -516,7 +503,7 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
                       variant="inline"
                     />
                   </div>
-                  <div className="bg-white border border-stone-200 p-3 rounded-xl">
+                  <div className="bg-white border border-stone-200 p-3 rounded-[4px]">
                     <p className="text-xs sm:text-sm text-stone-700 font-sans leading-relaxed">
                       "{singleSeoData.metaDescription}"
                     </p>
@@ -551,7 +538,7 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
                               onNotify?.('ကူးယူ၍မရပါ။', 'error');
                             }
                           }}
-                          title="ကူးယူရန်"
+                          title="Copy tag"
                           className="text-blue-700 hover:text-blue-900 hover:underline font-medium cursor-pointer"
                         >
                           {tagText}
@@ -565,9 +552,9 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
           )}
 
           {sources && sources.length > 0 && (
-            <div className="p-5 bg-stone-50 border border-stone-200 rounded-2xl space-y-3">
+            <div className="p-4 bg-stone-50 border border-stone-200 rounded-[4px] space-y-3">
               <div className="flex items-center gap-2 border-b border-stone-200 pb-2.5">
-                <Bookmark className="w-4 h-4 text-blue-700 shrink-0" />
+                <MaterialIcon name="bookmark" size={18} className="text-blue-700 shrink-0" />
                 <h3 className="font-serif text-sm font-bold text-stone-900">
                   {UI_STRINGS_MY.SOURCES_HEADING}
                 </h3>
@@ -577,7 +564,7 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
                 {sources.map((source, index) =>
                   source.web && source.web.uri ? (
                     <li key={index} className="flex items-start gap-2">
-                      <LinkIcon className="w-3.5 h-3.5 text-stone-400 mt-0.5 shrink-0" />
+                      <MaterialIcon name="link" size={14} className="text-stone-400 mt-0.5 shrink-0" />
                       <a
                         href={source.web.uri}
                         target="_blank"

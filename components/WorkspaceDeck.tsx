@@ -15,6 +15,7 @@ import {
   Languages,
 } from 'lucide-react';
 import { IosSpinner, IosWaveIndicator } from './IosSpinner';
+import MaterialIcon from './MaterialIcon';
 import {
   ContentStyleType,
   EnglishTranslationStyle,
@@ -142,21 +143,21 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
           <div
             role="tablist"
             aria-label="Workspace panels"
-            className="inline-flex items-center gap-1 p-1 bg-[#f7f5f0] border border-[#1a1a1a]/12 rounded-[2px] self-start md:self-auto"
+            className="inline-flex items-center gap-1 p-1 bg-[#f7f5f0] border border-[#1a1a1a]/12 rounded-[4px] self-start md:self-auto"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'writer'}
               onClick={() => setActiveTab('writer')}
-              className={`ios-pressable min-h-[36px] px-3.5 py-1.5 rounded-[2px] text-xs font-sans font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
+              className={`md2-btn min-h-[36px] px-3.5 py-1.5 rounded-[4px] text-xs font-sans font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
                 activeTab === 'writer'
-                  ? 'bg-[#1a1a1a] text-white'
+                  ? 'bg-[#1a1a1a] text-white shadow-xs'
                   : 'text-[#1a1a1a]/70 hover:text-[#1a1a1a]'
               }`}
             >
               <FileText className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'writer' ? 'text-white' : 'text-[#b41e1e]'}`} />
-              <span>သတင်းရေးသားခန်း</span>
+              <span>Newsroom</span>
             </button>
 
             <button
@@ -164,14 +165,14 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
               role="tab"
               aria-selected={activeTab === 'models'}
               onClick={() => setActiveTab('models')}
-              className={`ios-pressable min-h-[36px] px-3.5 py-1.5 rounded-[2px] text-xs font-sans font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
+              className={`md2-btn min-h-[36px] px-3.5 py-1.5 rounded-[4px] text-xs font-sans font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
                 activeTab === 'models'
-                  ? 'bg-[#1a1a1a] text-white'
+                  ? 'bg-[#1a1a1a] text-white shadow-xs'
                   : 'text-[#1a1a1a]/70 hover:text-[#1a1a1a]'
               }`}
             >
               <Cpu className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'models' ? 'text-white' : 'text-emerald-700'}`} />
-              <span>AI Models & Diagnostics</span>
+              <span>Models & Diagnostics</span>
               {modelPoolHealth.length > 0 && (
                 <span className={`font-mono text-[11px] tabular-nums ${activeTab === 'models' ? 'text-white/75' : 'text-[#1a1a1a]/50'}`}>
                   ({healthyCount}/{modelPoolHealth.length})
@@ -326,35 +327,31 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
                   type="button"
                   onClick={() => setShowTipsDrawer((prev) => !prev)}
                   aria-expanded={showTipsDrawer}
-                  className="self-start sm:self-auto min-h-[36px] px-3 py-1.5 bg-stone-50 hover:bg-stone-100 border border-stone-200 rounded-xl text-xs text-stone-600 font-sans font-medium cursor-pointer inline-flex items-center gap-1.5"
+                  className="self-start sm:self-auto min-h-[36px] px-3 py-1.5 bg-stone-50 hover:bg-stone-100 border border-stone-200 rounded-[4px] text-xs text-stone-700 font-sans font-medium cursor-pointer inline-flex items-center gap-1.5 transition-colors"
                 >
-                  <Lightbulb className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span>လမ်းညွှန်ချက်များ (Tips)</span>
-                  {showTipsDrawer ? (
-                    <ChevronUp className="w-3.5 h-3.5" />
-                  ) : (
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  )}
+                  <MaterialIcon name="lightbulb" size={16} className="text-amber-600" />
+                  <span>Tips</span>
+                  <MaterialIcon name={showTipsDrawer ? 'expand_less' : 'expand_more'} size={18} />
                 </button>
               </div>
 
               {showTipsDrawer && (
-                <div className="p-3 bg-stone-50 border border-stone-200 rounded-xl flex flex-wrap items-center gap-3 animate-fade-in">
+                <div className="p-3 bg-stone-50 border border-stone-200 rounded-[4px] flex flex-wrap items-center gap-3 animate-fade-in">
                   <button
                     type="button"
                     onClick={onOpenActiveModuleTips}
-                    className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-stone-100 border border-stone-200 rounded-lg text-xs font-sans font-semibold text-stone-700 cursor-pointer transition-colors"
+                    className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-stone-100 border border-stone-200 rounded-[4px] text-xs font-sans font-semibold text-stone-700 cursor-pointer transition-colors"
                   >
-                    <Lightbulb className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    <span>ရေးသားနည်းလမ်းညွှန် ဖတ်ရန်</span>
+                    <MaterialIcon name="school" size={16} className="text-amber-600" />
+                    <span>Writing Tips</span>
                   </button>
                   <button
                     type="button"
                     onClick={onOpenSeoTips}
-                    className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-stone-100 border border-stone-200 rounded-lg text-xs font-sans font-semibold text-blue-700 cursor-pointer transition-colors"
+                    className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-stone-100 border border-stone-200 rounded-[4px] text-xs font-sans font-semibold text-blue-700 cursor-pointer transition-colors"
                   >
-                    <Lightbulb className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    <span>SEO လမ်းညွှန် ဖတ်ရှုရန်</span>
+                    <MaterialIcon name="trending_up" size={16} className="text-blue-600" />
+                    <span>SEO Tips</span>
                   </button>
                 </div>
               )}
@@ -369,12 +366,12 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
                 onClick={onGenerateScript}
                 disabled={isGenerateDisabled}
                 aria-live="polite"
-                className="ios-pressable group w-full min-h-[50px] bg-[#1a1a1a] hover:bg-[#b41e1e] disabled:bg-stone-100 disabled:text-stone-400 disabled:border disabled:border-stone-200 text-white font-semibold py-3 px-8 rounded-[2px] transition-colors cursor-pointer font-sans text-base flex items-center justify-center gap-2.5"
+                className="md2-btn md2-btn-contained group w-full min-h-[50px] font-semibold py-3 px-8 rounded-[4px] transition-colors cursor-pointer font-sans text-base flex items-center justify-center gap-2.5"
               >
                 {isGenerateDisabled ? (
-                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <MaterialIcon name="auto_awesome" size={20} />
                 ) : (
-                  <IosWaveIndicator className="text-white/90 group-hover:scale-110 transition-transform" />
+                  <MaterialIcon name="smart_toy" size={20} className="text-white group-hover:scale-110 transition-transform" />
                 )}
                 <span>{buttonText}</span>
               </button>
@@ -384,12 +381,12 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
                   type="button"
                   onClick={onGenerateTitles}
                   disabled={isSeoToolsDisabled}
-                  className="ios-pressable min-h-[44px] bg-[#fdfcfb] hover:bg-[#f7f5f0] disabled:bg-stone-50 disabled:text-stone-400 text-[#1a1a1a] border border-[#1a1a1a]/15 rounded-[2px] px-4 py-2.5 text-xs sm:text-sm font-sans font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  className="md2-btn md2-btn-outlined min-h-[44px] bg-[#fdfcfb] hover:bg-stone-50 disabled:bg-stone-50 disabled:text-stone-400 text-[#1a1a1a] border border-[#1a1a1a]/15 rounded-[4px] px-4 py-2.5 text-xs sm:text-sm font-sans font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
                   {isGeneratingTitles ? (
                     <IosSpinner size={16} className="text-[#b41e1e]" label="Generating titles" />
                   ) : (
-                    <Heading className="w-4 h-4 text-[#b41e1e] shrink-0" />
+                    <MaterialIcon name="title" size={18} className="text-[#b41e1e]" />
                   )}
                   <span>
                     {isGeneratingTitles
@@ -402,12 +399,12 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
                   type="button"
                   onClick={onGenerateBulletins}
                   disabled={isSeoToolsDisabled}
-                  className="ios-pressable min-h-[44px] bg-[#fdfcfb] hover:bg-[#f7f5f0] disabled:bg-stone-50 disabled:text-stone-400 text-[#1a1a1a] border border-[#1a1a1a]/15 rounded-[2px] px-4 py-2.5 text-xs sm:text-sm font-sans font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  className="md2-btn md2-btn-outlined min-h-[44px] bg-[#fdfcfb] hover:bg-stone-50 disabled:bg-stone-50 disabled:text-stone-400 text-[#1a1a1a] border border-[#1a1a1a]/15 rounded-[4px] px-4 py-2.5 text-xs sm:text-sm font-sans font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
                   {isGeneratingBulletins ? (
                     <IosSpinner size={16} className="text-emerald-700" label="Generating bulletins" />
                   ) : (
-                    <ListChecks className="w-4 h-4 text-emerald-700 shrink-0" />
+                    <MaterialIcon name="checklist" size={18} className="text-emerald-700" />
                   )}
                   <span>
                     {isGeneratingBulletins
@@ -564,14 +561,14 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
                   type="button"
                   onClick={onDiagnoseApi}
                   disabled={isDiagnosing}
-                  className="ios-pressable min-h-[40px] px-4 py-2 bg-stone-900 hover:bg-stone-800 disabled:bg-stone-300 text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 font-sans"
+                  className="md2-btn min-h-[40px] px-4 py-2 bg-stone-900 hover:bg-[#b41e1e] disabled:bg-stone-300 text-white text-xs font-semibold rounded-[4px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 font-sans shadow-xs"
                 >
                   {isDiagnosing ? (
                     <IosSpinner size={14} className="text-white" label="Checking API" />
                   ) : (
-                    <Wrench className="w-3.5 h-3.5 shrink-0" />
+                    <MaterialIcon name="build" size={16} />
                   )}
-                  <span>{isDiagnosing ? 'စစ်ဆေးနေပါသည်...' : 'ချိတ်ဆက်မှု စစ်ဆေးမည်'}</span>
+                  <span>{isDiagnosing ? 'Checking API...' : 'Diagnose API'}</span>
                 </button>
               </div>
             </div>

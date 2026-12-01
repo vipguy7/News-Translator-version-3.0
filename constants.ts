@@ -24,14 +24,14 @@ export const UI_STRINGS_MY = {
   SEO_META_DESCRIPTION_LABEL: "Meta Description (SEO အတွက်):",
   SEO_OPTIMIZATION_TOGGLE: "SEO ခေါင်းစဉ်၊ Bulletins နှင့် Meta အချက်အလက်များ ထည့်သွင်းမည်",
 
-  GENERATE_SCRIPT_BUTTON: "စတင်ရေးသားပါ",
-  GENERATING_SCRIPT_BUTTON: "ရေးသားနေသည်...",
-  GENERATE_ENGLISH_BUTTON: "အင်္ဂလိပ်ဘာသာသို့ ပြန်ဆိုရေးသားပါ",
-  GENERATING_ENGLISH_BUTTON: "အင်္ဂလိပ်ဘာသာသို့ ပြန်ဆိုနေသည်...",
-  GENERATE_TITLES_BUTTON: "SEO ခေါင်းစဉ်များ ထုတ်မည်",
-  GENERATING_TITLES_BUTTON: "SEO ခေါင်းစဉ်များ ထုတ်နေသည်...",
-  GENERATE_BULLETINS_BUTTON: "SEO သတင်းအနှစ်ချုပ် ထုတ်မည်",
-  GENERATING_BULLETINS_BUTTON: "Bulletins ထုတ်နေသည်...",
+  GENERATE_SCRIPT_BUTTON: "Generate Script",
+  GENERATING_SCRIPT_BUTTON: "Generating Script...",
+  GENERATE_ENGLISH_BUTTON: "Generate English News",
+  GENERATING_ENGLISH_BUTTON: "Generating...",
+  GENERATE_TITLES_BUTTON: "Generate Titles",
+  GENERATING_TITLES_BUTTON: "Generating...",
+  GENERATE_BULLETINS_BUTTON: "Generate Bulletins",
+  GENERATING_BULLETINS_BUTTON: "Generating...",
 
   GENERATED_SCRIPT_HEADING: "ရေးသားပြီးသောသတင်း",
   GENERATED_ENGLISH_HEADING: "အင်္ဂလိပ်ဘာသာ သတင်းစာမူ",
@@ -43,19 +43,19 @@ export const UI_STRINGS_MY = {
   ORIGINAL_SOURCE_LABEL: "မူရင်းသတင်းဌာန",
   KEYWORDS_LABEL: "Keywords",
 
-  DOWNLOAD_SCRIPT_BUTTON: "သတင်းစာပိုဒ်ကို (.txt) ဒေါင်းလုဒ်ဆွဲမည်",
-  DOWNLOAD_PROOFREAD_SCRIPT_BUTTON: "တည်းဖြတ်ပြီးသော သတင်းကို (.txt) ဒေါင်းလုဒ်ဆွဲမည်",
+  DOWNLOAD_SCRIPT_BUTTON: "Download (.txt)",
+  DOWNLOAD_PROOFREAD_SCRIPT_BUTTON: "Download Proofread (.txt)",
 
-  PROOFREAD_BUTTON_TEXT: "မဇ္ဈိမစံနှုန်း စာလုံးပေါင်းနှင့် သဒ္ဒါစစ်ဆေးမည်",
-  ENGLISH_COPYEDIT_BUTTON_TEXT: "English Copy-Edit စစ်ဆေးမည်",
-  PROOFREADING_BUTTON_TEXT: "မဇ္ဈိမစံနှုန်းဖြင့် စစ်ဆေးနေပါသည်...",
+  PROOFREAD_BUTTON_TEXT: "Proofread Script",
+  ENGLISH_COPYEDIT_BUTTON_TEXT: "English Copy-Edit",
+  PROOFREADING_BUTTON_TEXT: "Proofreading...",
   PROOFREAD_SCRIPT_HEADING: "တည်းဖြတ်ပြီးသော သတင်း",
   PROOFREAD_COMPARISON_HEADING: "တည်းဖြတ်မှု နှိုင်းယှဉ်ချက်",
   ORIGINAL_SCRIPT_LABEL: "မူရင်း",
   EDITED_SCRIPT_LABEL: "တည်းဖြတ်ပြီး",
 
-  EXTRACT_KEYWORDS_BUTTON: "Keyword များ ထုတ်မည်",
-  EXTRACTING_KEYWORDS_BUTTON: "Keyword များ ထုတ်နေပါသည်...",
+  EXTRACT_KEYWORDS_BUTTON: "Extract Keywords",
+  EXTRACTING_KEYWORDS_BUTTON: "Extracting...",
   EXTRACTED_KEYWORDS_HEADING: "ထုတ်ယူထားသော Keyword များ",
   NO_KEYWORDS_FOUND: "Keyword များ မတွေ့ပါ",
 
@@ -71,7 +71,7 @@ export const UI_STRINGS_MY = {
   ERROR_NO_INPUT: "ကျေးဇူးပြု၍ URL သို့မဟုတ် စာသားတခုခု ထည့်သွင်းပါ။",
   ERROR_URL_FETCH_CLEAN: "URL မှ အချက်အလက်ရယူရာတွင် အမှားအယွင်းဖြစ်ပေါ်နေပါသည်။ URL ကိုစစ်ဆေးပြီး နောက်တကြိမ် ကြိုးစားပါ။",
 
-  CLEAR_CACHE_BUTTON: "မှတ်သားထားသော အချက်အလက်များရှင်းလင်းမည် (Clear Cache)",
+  CLEAR_CACHE_BUTTON: "Clear Cache",
   CACHE_CLEARED_SUCCESS: "မှတ်သားထားသော အချက်အလက်များအားလုံးကို အောင်မြင်စွာရှင်းလင်းပြီးပါပြီ။",
   SERVED_FROM_CACHE_NOTICE: "မှတ်သားထားသော အချက်အလက်မှ ပြန်လည်ရယူထားပါသည် (Cached)"
 };

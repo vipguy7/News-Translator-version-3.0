@@ -1,17 +1,7 @@
 import React, { useState, useMemo } from 'react';
-import {
-  FileSpreadsheet,
-  Download,
-  Copy,
-  Check,
-  Search,
-  ShieldCheck,
-  ExternalLink,
-  Link2,
-  X,
-} from 'lucide-react';
 import { MIZZIMA_MASTER_GLOSSARY_ENTRIES } from '../constants';
 import * as XLSX from 'xlsx';
+import MaterialIcon from './MaterialIcon';
 
 interface MizzimaGlossaryViewerProps {
   notify: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -136,11 +126,11 @@ export const MizzimaGlossaryViewer: React.FC<MizzimaGlossaryViewerProps> = ({ no
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-stone-200 pb-5">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs font-sans font-semibold text-emerald-700 uppercase tracking-wider">
-              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <MaterialIcon name="verified_user" size={16} className="text-emerald-700 shrink-0" />
               <span>Mizzima In-House Style Master Glossary</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-bold font-serif text-stone-950 flex items-center gap-2.5">
-              <FileSpreadsheet className="w-6 h-6 text-emerald-700 shrink-0" />
+              <MaterialIcon name="table_chart" size={24} className="text-emerald-700 shrink-0" />
               <span>မဇ္ဈိမ သတင်းခန်း သတ်ပုံနှင့် ဝေါဟာရ စံနှုန်းများ</span>
             </h2>
             <p className="text-xs sm:text-sm text-stone-600 font-sans">
@@ -156,10 +146,10 @@ export const MizzimaGlossaryViewer: React.FC<MizzimaGlossaryViewerProps> = ({ no
                   href={sharedExcelUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-[42px] px-4 py-2 bg-[#1a1a1a] hover:bg-[#b41e1e] text-white rounded-xl text-xs font-sans font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+                  className="md2-btn md2-btn-contained min-h-[40px] px-4 py-2 bg-[#1a1a1a] hover:bg-[#b41e1e] text-white rounded-[4px] text-xs font-sans font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors shadow-xs"
                 >
-                  <ExternalLink className="w-4 h-4 shrink-0" />
-                  <span>Shared Excel ဖွင့်၍ ထပ်တိုးရန်</span>
+                  <MaterialIcon name="open_in_new" size={16} />
+                  <span>Open Shared Excel</span>
                 </a>
                 <button
                   type="button"
@@ -167,12 +157,12 @@ export const MizzimaGlossaryViewer: React.FC<MizzimaGlossaryViewerProps> = ({ no
                     setDraftExcelUrl(sharedExcelUrl);
                     setIsEditingExcelLink((prev) => !prev);
                   }}
-                  title="Shared Excel လင့်ခ် ပြင်ဆင်ရန်"
+                  title="Edit shared Excel link"
                   aria-label="Edit shared Excel link"
-                  className="min-h-[42px] px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-200 rounded-xl text-xs font-sans font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="md2-btn md2-btn-outlined min-h-[40px] px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300 rounded-[4px] text-xs font-sans font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
-                  <Link2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>လင့်ခ်ပြင်ရန်</span>
+                  <MaterialIcon name="edit" size={16} />
+                  <span>Edit Link</span>
                 </button>
               </div>
             ) : (
@@ -182,35 +172,35 @@ export const MizzimaGlossaryViewer: React.FC<MizzimaGlossaryViewerProps> = ({ no
                   setDraftExcelUrl('');
                   setIsEditingExcelLink((prev) => !prev);
                 }}
-                className="min-h-[42px] px-4 py-2 bg-[#1a1a1a] hover:bg-[#b41e1e] text-white rounded-xl text-xs font-sans font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="md2-btn md2-btn-contained min-h-[40px] px-4 py-2 bg-[#1a1a1a] hover:bg-[#b41e1e] text-white rounded-[4px] text-xs font-sans font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors shadow-xs"
               >
-                <ExternalLink className="w-4 h-4 shrink-0" />
-                <span>Shared Excel ဖွင့်၍ ထပ်တိုးရန်</span>
+                <MaterialIcon name="open_in_new" size={16} />
+                <span>Open Shared Excel</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={handleExportExcel}
-              className="min-h-[42px] px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-sans font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="md2-btn min-h-[40px] px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-[4px] text-xs font-sans font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors shadow-xs"
             >
-              <Download className="w-4 h-4 shrink-0" />
-              <span>Excel (.xlsx) ဒေါင်းလုဒ်</span>
+              <MaterialIcon name="download" size={16} />
+              <span>Download Excel (.xlsx)</span>
             </button>
 
             <button
               type="button"
               onClick={handleCopyTsv}
-              className="min-h-[42px] px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-200 rounded-xl text-xs font-sans font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="md2-btn md2-btn-outlined min-h-[40px] px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-300 rounded-[4px] text-xs font-sans font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               {copiedTsv ? (
                 <>
-                  <Check className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span>ကူးယူပြီး</span>
+                  <MaterialIcon name="check" size={16} className="text-emerald-700" />
+                  <span>Copied</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-4 h-4 shrink-0" />
+                  <MaterialIcon name="content_copy" size={16} />
                   <span>Copy Table</span>
                 </>
               )}
@@ -242,18 +232,18 @@ export const MizzimaGlossaryViewer: React.FC<MizzimaGlossaryViewerProps> = ({ no
             <div className="flex items-center gap-2 sm:self-end">
               <button
                 type="submit"
-                className="min-h-[42px] px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-sans font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="md2-btn min-h-[40px] px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-[4px] text-xs font-sans font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors shadow-xs"
               >
-                သိမ်းဆည်းမည်
+                Save Link
               </button>
               <button
                 type="button"
                 onClick={() => setIsEditingExcelLink(false)}
                 aria-label="Cancel editing Excel link"
-                className="min-h-[42px] px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-200 rounded-xl text-xs font-sans font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="md2-btn md2-btn-outlined min-h-[40px] px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300 rounded-[4px] text-xs font-sans font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
-                <X className="w-4 h-4 shrink-0" />
-                <span>ပိတ်မည်</span>
+                <MaterialIcon name="close" size={16} />
+                <span>Cancel</span>
               </button>
             </div>
           </form>
@@ -262,7 +252,9 @@ export const MizzimaGlossaryViewer: React.FC<MizzimaGlossaryViewerProps> = ({ no
         {/* Search & Filter Row */}
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-stone-400 flex items-center">
+              <MaterialIcon name="search" size={16} />
+            </span>
             <input
               type="text"
               value={searchQuery}

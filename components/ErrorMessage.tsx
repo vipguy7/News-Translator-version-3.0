@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Settings } from 'lucide-react';
+import MaterialIcon from './MaterialIcon';
 
 interface ErrorMessageProps {
   message: string | null;
@@ -24,7 +24,7 @@ const ErrorMessage: React.FC<ErrorMessageProps> = ({ message, onOpenSettings }) 
       role="alert"
     >
       <div className="flex items-start gap-3">
-        <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+        <MaterialIcon name="warning" size={20} className="text-red-600 shrink-0 mt-0.5" />
         <div className="space-y-2 flex-1 min-w-0">
           <p className="font-bold font-serif text-red-900 text-sm">
             {isQuotaError
@@ -51,10 +51,10 @@ const ErrorMessage: React.FC<ErrorMessageProps> = ({ message, onOpenSettings }) 
                   <button
                     type="button"
                     onClick={onOpenSettings}
-                    className="cursor-pointer min-h-[40px] inline-flex items-center gap-1.5 bg-amber-700 hover:bg-amber-800 text-white font-semibold px-4 py-2 rounded-xl text-xs shadow-xs transition-colors"
+                    className="md2-btn md2-btn-contained cursor-pointer min-h-[36px] inline-flex items-center gap-1.5 bg-amber-700 hover:bg-amber-800 text-white font-medium px-3.5 py-1.5 rounded-[4px] text-xs shadow-xs transition-colors"
                   >
-                    <Settings className="w-3.5 h-3.5 shrink-0" />
-                    <span>ကိုယ်ပိုင် API Key သတ်မှတ်ရန် Settings သို့သွားမည်</span>
+                    <MaterialIcon name="settings" size={16} />
+                    <span>Open Settings</span>
                   </button>
                 </div>
               )}

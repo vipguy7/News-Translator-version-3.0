@@ -1,13 +1,5 @@
 import React, { useState } from 'react';
-import {
-  Languages,
-  FileCheck2,
-  Radio,
-  Newspaper,
-  BookOpenCheck,
-  ChevronDown,
-  ChevronUp,
-} from 'lucide-react';
+import MaterialIcon from './MaterialIcon';
 import {
   ContentStyleType,
   EnglishTranslationStyle,
@@ -32,24 +24,21 @@ const STYLE_OPTIONS = [
     badge: 'Type-1',
     title: 'တိုက်ရိုက် ဘာသာပြန်ခြင်း (Literal En → My)',
     desc: 'အင်္ဂလိပ်မူရင်းအဓိပ္ပာယ်နှင့် အချက်အလက်များ တစုံတရာ မလွဲမှား၊ မလျော့နည်းစေဘဲ တိကျစွာ ဘာသာပြန်ခြင်း',
-    icon: Languages,
-    iconStyle: 'text-indigo-700 bg-indigo-50 border-indigo-200',
+    iconName: 'translate',
   },
   {
     value: ContentStyleType.TYPE_2_MIZZIMA_REPORTING,
     badge: 'Type-2',
     title: 'မဇ္ဈိမသတင်းဟန် (Mizzima News Format)',
     desc: 'ရှုပ်ထွေးသော အသုံးအနှုန်းနှင့် ရှင်းလင်းချက်များကို စာဖတ်သူ/ကြည့်ရှုသူ နားလည်လွယ်အောင် ရိုးရှင်းစွာ ပြန်လည်ရေးသားခြင်း',
-    icon: FileCheck2,
-    iconStyle: 'text-blue-700 bg-blue-50 border-blue-200',
+    iconName: 'article',
   },
   {
     value: ContentStyleType.TYPE_3_LIVE_EVENT,
     badge: 'Type-3',
     title: 'LIVE ဖြစ်ရပ် သတင်းတင်ဆက်ဟန် (LIVE Events)',
     desc: 'သဘာဝဘေးအန္တရာယ်နှင့် အရေးကြီးဖြစ်ရပ်ကြီးများကို အချိန်နှင့်တပြေးညီ LIVE သတင်းတင်ဆက်ဟန်ဖြင့် ရေးသားခြင်း',
-    icon: Radio,
-    iconStyle: 'text-red-700 bg-red-50 border-red-200',
+    iconName: 'sensors',
   },
 ];
 
@@ -59,14 +48,14 @@ const ENGLISH_STYLE_OPTIONS = [
     badge: 'Journalist Style',
     title: 'သတင်းသမားရေးသားဟန် (Mizzima English / AP Style)',
     desc: 'မြန်မာသတင်းစာသားကို နိုင်ငံတကာ သတင်းထောက်ရေးသားဟန် (Inverted Pyramid / Broadcast Voice-Over)၊ Active Voice နှင့် မဇ္ဈိမအင်္ဂလိပ်အသုံးအနှုန်း စံနှုန်းများအတိုင်း ပြုစုရေးသားခြင်း။',
-    icon: Newspaper,
+    iconName: 'newspaper',
   },
   {
     value: EnglishTranslationStyle.LITERAL_ENGLISH,
     badge: 'Literal Translation',
     title: 'တိုက်ရိုက် အင်္ဂလိပ်ဘာသာပြန် (Literal My → En)',
     desc: 'မြန်မာမူရင်း စာကြောင်းတိုင်း၏ အချက်အလက်၊ ကိန်းဂဏန်း၊ ရက်စွဲနှင့် တိုက်ရိုက်စကားပြောများကို မလျော့မတင်း ၁၀၀% တိကျစွာ အင်္ဂလိပ်ဘာသာသို့ တိုက်ရိုက်ပြန်ဆိုခြင်း။',
-    icon: BookOpenCheck,
+    iconName: 'menu_book',
   },
 ];
 
@@ -97,19 +86,14 @@ const ScriptLengthSelector: React.FC<ScriptLengthSelectorProps> = ({
             aria-expanded={showDetails}
             className="text-xs font-sans font-medium text-stone-500 hover:text-stone-800 inline-flex items-center gap-1 cursor-pointer py-0.5"
           >
-            <span>{showDetails ? 'ရှင်းလင်းချက် ပိတ်ရန်' : 'ရှင်းလင်းချက်'}</span>
-            {showDetails ? (
-              <ChevronUp className="w-3.5 h-3.5" />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5" />
-            )}
+            <span>{showDetails ? 'Hide Details' : 'Details'}</span>
+            <MaterialIcon name={showDetails ? 'expand_less' : 'expand_more'} size={16} />
           </button>
         </div>
 
         {isEnglishMode ? (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {ENGLISH_STYLE_OPTIONS.map((option) => {
-              const Icon = option.icon;
               const isSelected = selectedEnglishStyle === option.value;
               return (
                 <button
@@ -124,13 +108,13 @@ const ScriptLengthSelector: React.FC<ScriptLengthSelectorProps> = ({
                   }`}
                 >
                   <div
-                    className={`p-2 rounded-[2px] mr-3 border shrink-0 ${
+                    className={`p-2 rounded-[4px] mr-3 border shrink-0 flex items-center justify-center ${
                       isSelected
                         ? 'bg-[#1a1a1a] border-[#1a1a1a] text-white'
                         : 'bg-[#f7f5f0] border-[#1a1a1a]/12 text-[#1a1a1a]/70'
                     }`}
                   >
-                    <Icon className="w-4 h-4" />
+                    <MaterialIcon name={option.iconName} size={18} />
                   </div>
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 text-xs font-mono">
@@ -152,7 +136,6 @@ const ScriptLengthSelector: React.FC<ScriptLengthSelectorProps> = ({
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
             {STYLE_OPTIONS.map((option) => {
-              const Icon = option.icon;
               const isSelected = selectedStyle === option.value;
               return (
                 <button
@@ -167,13 +150,13 @@ const ScriptLengthSelector: React.FC<ScriptLengthSelectorProps> = ({
                   }`}
                 >
                   <div
-                    className={`p-2 rounded-[2px] mr-3 border shrink-0 ${
+                    className={`p-2 rounded-[4px] mr-3 border shrink-0 flex items-center justify-center ${
                       isSelected
                         ? 'bg-[#1a1a1a] border-[#1a1a1a] text-white'
                         : 'bg-[#f7f5f0] border-[#1a1a1a]/12 text-[#1a1a1a]/70'
                     }`}
                   >
-                    <Icon className="w-4 h-4" />
+                    <MaterialIcon name={option.iconName} size={18} />
                   </div>
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 text-xs font-mono">
@@ -207,30 +190,30 @@ const ScriptLengthSelector: React.FC<ScriptLengthSelectorProps> = ({
           )}
         </div>
 
-        <div className="inline-flex items-center gap-1 p-1 bg-white border border-[#1a1a1a]/12 rounded-[2px] shrink-0 self-start sm:self-auto">
+        <div className="inline-flex items-center gap-1 p-1 bg-white border border-[#1a1a1a]/12 rounded-[4px] shrink-0 self-start sm:self-auto">
           <button
             type="button"
             onClick={() => onLengthChange(OutputLengthMode.STANDARD)}
             aria-pressed={selectedLength === OutputLengthMode.STANDARD}
-            className={`ios-pressable min-h-[38px] px-3.5 py-1.5 rounded-[2px] text-xs font-sans font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            className={`md2-btn min-h-[36px] px-3.5 py-1.5 rounded-[4px] text-xs font-sans font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
               selectedLength === OutputLengthMode.STANDARD
-                ? 'bg-[#1a1a1a] text-white'
+                ? 'bg-[#1a1a1a] text-white shadow-xs'
                 : 'text-[#1a1a1a]/75 hover:bg-[#f7f5f0]'
             }`}
           >
-            Standard (ပုံမှန်)
+            Standard
           </button>
           <button
             type="button"
             onClick={() => onLengthChange(OutputLengthMode.LONG_FORM)}
             aria-pressed={selectedLength === OutputLengthMode.LONG_FORM}
-            className={`ios-pressable min-h-[38px] px-3.5 py-1.5 rounded-[2px] text-xs font-sans font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            className={`md2-btn min-h-[36px] px-3.5 py-1.5 rounded-[4px] text-xs font-sans font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
               selectedLength === OutputLengthMode.LONG_FORM
-                ? 'bg-[#1a1a1a] text-white'
+                ? 'bg-[#1a1a1a] text-white shadow-xs'
                 : 'text-[#1a1a1a]/75 hover:bg-[#f7f5f0]'
             }`}
           >
-            Long Form (အရှည် + 3 Tags)
+            Long Form (+ 3 Tags)
           </button>
         </div>
       </div>

@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Cormorant Garamond", "Noto Serif Myanmar", Georgia, serif;
-  --font-sans: "Plus Jakarta Sans", "Noto Sans Myanmar", system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  --font-serif: "Noto Serif Myanmar", "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Noto Sans Myanmar", "Plus Jakarta Sans", Roboto, system-ui, -apple-system, sans-serif;
   --font-mono: "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-newspaper-title: "Cormorant Garamond", "Noto Serif Myanmar", Georgia, serif;
-  --font-newspaper-body: "Noto Sans Myanmar", "Plus Jakarta Sans", Georgia, serif;
+  --font-newspaper-title: "Noto Serif Myanmar", "Cormorant Garamond", Georgia, serif;
+  --font-newspaper-body: "Noto Sans Myanmar", "Plus Jakarta Sans", sans-serif;
 }
 
 @layer base {
@@ -15,7 +15,7 @@
     padding: 0;
     background-color: #fdfcfb;
     color: #1a1a1a;
-    font-family: var(--font-sans);
+    font-family: "Noto Sans Myanmar", "Plus Jakarta Sans", Roboto, system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -32,10 +32,104 @@
     text-wrap: balance;
   }
 
+  button, input, select, textarea {
+    font-family: "Noto Sans Myanmar", "Plus Jakarta Sans", Roboto, system-ui, -apple-system, sans-serif;
+  }
+
   *:focus-visible {
     outline: 2px solid #b41e1e;
     outline-offset: 2px;
   }
+}
+
+/* Google Material 2 Design Icons & Components */
+.material-symbols-outlined,
+.material-icons-outlined,
+.material-icons {
+  font-family: 'Material Symbols Outlined', 'Material Icons Outlined', 'Material Icons';
+  font-weight: 400;
+  font-style: normal;
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+  vertical-align: middle;
+}
+
+/* Material Design 2 Card Elevation */
+.md2-card {
+  background-color: #ffffff;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(60, 64, 67, 0.3), 0 1px 2px rgba(60, 64, 67, 0.15);
+  transition: box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.md2-card:hover {
+  box-shadow: 0 2px 6px 2px rgba(60, 64, 67, 0.15), 0 1px 2px rgba(60, 64, 67, 0.3);
+}
+
+/* Material Design 2 Button Styles */
+.md2-btn {
+  font-family: "Noto Sans Myanmar", "Plus Jakarta Sans", Roboto, sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border-radius: 4px;
+  min-height: 40px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+  user-select: none;
+  cursor: pointer;
+}
+
+.md2-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.md2-btn-contained {
+  background-color: #1a1a1a;
+  color: #ffffff;
+  box-shadow: 0 1px 3px 0 rgba(60, 64, 67, 0.3), 0 4px 8px 3px rgba(60, 64, 67, 0.15);
+}
+
+.md2-btn-contained:hover:not(:disabled) {
+  background-color: #b41e1e;
+  box-shadow: 0 2px 6px 2px rgba(60, 64, 67, 0.15), 0 1px 2px rgba(60, 64, 67, 0.3);
+}
+
+.md2-btn-contained:disabled {
+  background-color: rgba(0, 0, 0, 0.12);
+  color: rgba(0, 0, 0, 0.38);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.md2-btn-outlined {
+  background-color: transparent;
+  color: #1a1a1a;
+  border: 1px solid rgba(26, 26, 26, 0.2);
+}
+
+.md2-btn-outlined:hover:not(:disabled) {
+  background-color: rgba(26, 26, 26, 0.04);
+  border-color: rgba(26, 26, 26, 0.4);
+}
+
+.md2-btn-outlined:disabled {
+  color: rgba(0, 0, 0, 0.38);
+  border-color: rgba(0, 0, 0, 0.12);
+  cursor: not-allowed;
 }
 
 .editorial-dot-grid {

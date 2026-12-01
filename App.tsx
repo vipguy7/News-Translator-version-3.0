@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import { motion } from 'motion/react';
-import { InputMode } from './types';
+import { InputMode, GeneratedHistoryItem } from './types';
 import { UI_STRINGS_MY, MIZZIMA_MASTER_GLOSSARY_ENTRIES } from './constants';
 import { useAuthProfile } from './hooks/useAuthProfile';
 import { useNewsGeneration } from './hooks/useNewsGeneration';
@@ -10,6 +10,7 @@ import DisclaimerMessage from './components/DisclaimerMessage';
 import WorkspaceDeck from './components/WorkspaceDeck';
 import OutputSection from './components/OutputSection';
 import MizzimaGlossaryViewer from './components/MizzimaGlossaryViewer';
+import GenerationHistoryViewer from './components/GenerationHistoryViewer';
 import SettingsModal from './components/SettingsModal';
 import HelpModal from './components/HelpModal';
 import PolicyModal from './components/PolicyModal';
@@ -24,7 +25,7 @@ const MODE_TO_TIP_TAB: Record<InputMode, ModuleTipType> = {
 
 const App: React.FC = () => {
   const [toast, setToast] = useState<ToastState | null>(null);
-  const [activeView, setActiveView] = useState<'newsroom' | 'glossary'>('newsroom');
+  const [activeView, setActiveView] = useState<'newsroom' | 'glossary' | 'history'>('newsroom');
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
   const [isTipsOpen, setIsTipsOpen] = useState<boolean>(false);
@@ -68,7 +69,15 @@ const App: React.FC = () => {
     customGlossary: masterGlossaryMapped,
   });
 
-  const effectiveView: 'newsroom' | 'glossary' = activeView;
+  const effectiveView: 'newsroom' | 'glossary' | 'history' = activeView;
+
+  const handleSelectHistoryItem = useCallback(
+    (item: GeneratedHistoryItem) => {
+      newsGen.handleLoadHistoryItem(item);
+      setActiveView('newsroom');
+    },
+    [newsGen]
+  );
 
   const handleOpenTips = useCallback((tab: ModuleTipType) => {
     setTipsActiveTab(tab);
@@ -158,6 +167,17 @@ const App: React.FC = () => {
             transition={{ duration: 0.3, ease: 'easeOut' }}
           >
             <MizzimaGlossaryViewer notify={notify} />
+          </motion.div>
+        ) : effectiveView === 'history' ? (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+          >
+            <GenerationHistoryViewer
+              onSelectHistoryItem={handleSelectHistoryItem}
+              notify={notify}
+            />
           </motion.div>
         ) : (
           <>

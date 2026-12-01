@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Shield, CheckCircle2, XCircle, Lock } from 'lucide-react';
+import MaterialIcon from './MaterialIcon';
 
 interface PolicyModalProps {
   isOpen: boolean;
@@ -25,7 +25,7 @@ const PolicyModal: React.FC<PolicyModalProps> = ({
       aria-modal="true"
       aria-labelledby="policy-modal-title"
     >
-      <div className="w-full max-w-3xl bg-white border border-stone-200 rounded-t-2xl sm:rounded-2xl shadow-xl flex flex-col max-h-[92vh] overflow-hidden animate-fade-in">
+      <div className="w-full max-w-3xl bg-white border border-stone-200 rounded-t-2xl sm:rounded-[4px] shadow-xl flex flex-col max-h-[92vh] overflow-hidden animate-fade-in">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-stone-200 px-6 py-4 gap-3 bg-stone-50">
           <div className="space-y-0.5">
@@ -33,7 +33,7 @@ const PolicyModal: React.FC<PolicyModalProps> = ({
               id="policy-modal-title"
               className="text-lg font-bold font-serif text-stone-900 flex items-center gap-2"
             >
-              <Shield className="w-5 h-5 text-blue-700 shrink-0" />
+              <MaterialIcon name="verified_user" size={20} className="text-blue-700 shrink-0" />
               <span>{lang === 'my' ? 'မဇ္ဈိမ သတင်းခန်း AI မူဝါဒ' : 'Mizzima Newsroom AI Policy'}</span>
             </h3>
             <p className="text-xs text-stone-600 font-sans">
@@ -110,9 +110,9 @@ const PolicyModal: React.FC<PolicyModalProps> = ({
                   ၂။ ခွင့်ပြုထားသော နှင့် တားမြစ်ထားသော အသုံးပြုမှုများ
                 </h4>
 
-                <div className="bg-emerald-50/70 border border-emerald-200 p-4 rounded-xl space-y-2">
+                <div className="bg-emerald-50/70 border border-emerald-200 p-4 rounded-[4px] space-y-2">
                   <h5 className="font-bold text-emerald-900 text-sm flex items-center gap-1.5 font-serif">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                    <MaterialIcon name="check_circle" size={16} className="text-emerald-700 shrink-0" />
                     <span>ခွင့်ပြုထားသော လုပ်ငန်းများ (လူသားကြီးကြပ်မှုဖြင့်)</span>
                   </h5>
                   <ul className="list-disc pl-5 space-y-1.5 text-stone-700 text-xs sm:text-sm">
@@ -123,9 +123,9 @@ const PolicyModal: React.FC<PolicyModalProps> = ({
                   </ul>
                 </div>
 
-                <div className="bg-red-50/70 border border-red-200 p-4 rounded-xl space-y-2">
+                <div className="bg-red-50/70 border border-red-200 p-4 rounded-[4px] space-y-2">
                   <h5 className="font-bold text-red-900 text-sm flex items-center gap-1.5 font-serif">
-                    <XCircle className="w-4 h-4 text-red-700 shrink-0" />
+                    <MaterialIcon name="cancel" size={16} className="text-red-700 shrink-0" />
                     <span>တင်းကျပ်စွာ တားမြစ်ထားသော လုပ်ငန်းများ</span>
                   </h5>
                   <ul className="list-disc pl-5 space-y-1.5 text-stone-700 text-xs sm:text-sm">
@@ -137,7 +137,7 @@ const PolicyModal: React.FC<PolicyModalProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-2 bg-stone-50 border border-stone-200 p-4 rounded-xl">
+              <div className="space-y-2 bg-stone-50 border border-stone-200 p-4 rounded-[4px]">
                 <h4 className="text-sm font-bold text-stone-900 font-serif">
                   ၃။ စည်းကမ်းချိုးဖောက်မှု၏ အကျိုးဆက်များ
                 </h4>
@@ -177,9 +177,9 @@ const PolicyModal: React.FC<PolicyModalProps> = ({
                   2. Approved and Prohibited Uses
                 </h4>
 
-                <div className="bg-emerald-50/70 border border-emerald-200 p-4 rounded-xl space-y-2">
+                <div className="bg-emerald-50/70 border border-emerald-200 p-4 rounded-[4px] space-y-2">
                   <h5 className="font-bold text-emerald-900 text-sm flex items-center gap-1.5 font-serif">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                    <MaterialIcon name="check_circle" size={16} className="text-emerald-700 shrink-0" />
                     <span>Approved Uses (with human oversight)</span>
                   </h5>
                   <ul className="list-disc pl-5 space-y-1.5 text-stone-700 text-xs sm:text-sm">
@@ -189,9 +189,9 @@ const PolicyModal: React.FC<PolicyModalProps> = ({
                   </ul>
                 </div>
 
-                <div className="bg-red-50/70 border border-red-200 p-4 rounded-xl space-y-2">
+                <div className="bg-red-50/70 border border-red-200 p-4 rounded-[4px] space-y-2">
                   <h5 className="font-bold text-red-900 text-sm flex items-center gap-1.5 font-serif">
-                    <XCircle className="w-4 h-4 text-red-700 shrink-0" />
+                    <MaterialIcon name="cancel" size={16} className="text-red-700 shrink-0" />
                     <span>Prohibited Uses</span>
                   </h5>
                   <ul className="list-disc pl-5 space-y-1.5 text-stone-700 text-xs sm:text-sm">
@@ -201,7 +201,7 @@ const PolicyModal: React.FC<PolicyModalProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-2 bg-stone-50 border border-stone-200 p-4 rounded-xl">
+              <div className="space-y-2 bg-stone-50 border border-stone-200 p-4 rounded-[4px]">
                 <h4 className="text-sm font-bold text-stone-900 font-serif">
                   3. Consequences of Violating the Policy
                 </h4>
@@ -216,7 +216,7 @@ const PolicyModal: React.FC<PolicyModalProps> = ({
         {/* Footer */}
         <div className="border-t border-stone-200 px-6 py-4 bg-stone-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
           <p className="text-xs text-stone-600 font-sans flex items-center justify-center sm:justify-start gap-1.5">
-            <Lock className="w-3.5 h-3.5 text-stone-500 shrink-0" />
+            <MaterialIcon name="lock" size={16} className="text-stone-500 shrink-0" />
             <span>
               {lang === 'my'
                 ? 'ဆက်လက်အသုံးပြုရန် မူဝါဒကို သဘောတူလက်ခံရန် လိုအပ်ပါသည်။'
@@ -228,17 +228,17 @@ const PolicyModal: React.FC<PolicyModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[42px] px-4 py-2 text-xs sm:text-sm bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 font-semibold rounded-xl font-sans cursor-pointer transition-colors"
+                className="md2-btn md2-btn-outlined min-h-[40px] px-4 py-2 text-xs sm:text-sm bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 font-semibold rounded-[4px] font-sans cursor-pointer transition-colors"
               >
-                {lang === 'my' ? 'ပိတ်မည်' : 'Close'}
+                Close
               </button>
             )}
             <button
               type="button"
               onClick={onAgree}
-              className="min-h-[42px] px-5 py-2 text-xs sm:text-sm bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl font-sans cursor-pointer transition-colors"
+              className="md2-btn md2-btn-contained min-h-[40px] px-5 py-2 text-xs sm:text-sm bg-[#1a1a1a] hover:bg-[#b41e1e] text-white font-semibold rounded-[4px] font-sans cursor-pointer transition-colors shadow-xs"
             >
-              {lang === 'my' ? 'သဘောတူလက်ခံပါသည်' : 'I Agree & Accept'}
+              Agree & Continue
             </button>
           </div>
         </div>
