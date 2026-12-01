@@ -9,19 +9,32 @@ import {
   Tag,
   Info,
   ShieldAlert,
+  Clock,
+  User,
+  Link2,
 } from 'lucide-react';
-import { GroundingChunk, ModelFailoverInfo, SEOData } from '../types';
+import {
+  GenerationMetadata,
+  GroundingChunk,
+  ModelFailoverInfo,
+  OutputLanguageMode,
+  SEOData,
+  TranslationFailoverInfo,
+} from '../types';
 import { UI_STRINGS_MY } from '../constants';
 import CopyButton from './CopyButton';
 import { IosWaveIndicator } from './IosSpinner';
 
 interface ScriptDisplayProps {
+  outputLanguage?: OutputLanguageMode;
   script: string | null;
   sources?: GroundingChunk[] | null;
   seoData?: SEOData[] | SEOData | null;
   category?: string | null;
   wasServedFromCache?: boolean;
   modelInfo?: ModelFailoverInfo | null;
+  translationEngineInfo?: TranslationFailoverInfo | null;
+  generationMetadata?: GenerationMetadata | null;
   onNotify?: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
 
@@ -34,15 +47,19 @@ const stripMarkdownFormatting = (text: string): string => {
 };
 
 const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
+  outputLanguage = OutputLanguageMode.BURMESE,
   script,
   sources,
   seoData,
   category,
   wasServedFromCache = false,
   modelInfo,
+  translationEngineInfo,
+  generationMetadata,
   onNotify,
 }) => {
   const [activeLayout, setActiveLayout] = useState<'newspaper' | 'bento'>('newspaper');
+  const isEnglishOutput = outputLanguage === OutputLanguageMode.ENGLISH;
 
   if (!script) {
     return (
@@ -79,14 +96,20 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
 
   const getSectionHeader = (originalText: string, index: number, total: number) => {
     if (isSensitiveDisclaimer(originalText)) {
-      return 'သတင်းကျင့်ဝတ်နှင့် ဘေးကင်းရေး သတိပေးချက် (Editorial Disclaimer)';
+      return isEnglishOutput
+        ? 'Editorial Ethics & Content Warning'
+        : 'သတင်းကျင့်ဝတ်နှင့် ဘေးကင်းရေး သတိပေးချက် (Editorial Disclaimer)';
     }
     if (index === total - 1 && /^#[^\s]+(\s+#[^\s]+){1,}$/.test(originalText.trim())) {
       return 'SEO Hashtags';
     }
-    if (index === 0) return 'ခေါင်းစဉ် / အဖွင့်ပိုဒ် (Lead)';
-    if (index === total - 1 && total > 1) return 'နိဂုံးချုပ် (Closing)';
-    return `သတင်းအချက်အလက် အပိုင်း (${index + 1})`;
+    if (index === 0) {
+      return isEnglishOutput ? 'Headline / Lead' : 'ခေါင်းစဉ် / အဖွင့်ပိုဒ် (Lead)';
+    }
+    if (index === total - 1 && total > 1) {
+      return isEnglishOutput ? 'Closing Paragraph' : 'နိဂုံးချုပ် (Closing)';
+    }
+    return isEnglishOutput ? `Body Section (${index + 1})` : `သတင်းအချက်အလက် အပိုင်း (${index + 1})`;
   };
 
   const cleanBodyText = stripMarkdownFormatting(mainScriptContent || '');
@@ -119,23 +142,41 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-stone-200 pb-4 gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#1a1a1a]/12 pb-4 gap-4">
         <div>
-          <h2 className="font-serif text-xl font-bold text-stone-900 flex items-center gap-2.5">
-            <Sparkles className="w-5 h-5 text-blue-700 shrink-0" />
-            <span>{UI_STRINGS_MY.GENERATED_SCRIPT_HEADING}</span>
-            <IosWaveIndicator className="text-blue-600/80 hidden sm:inline-flex" />
+          <h2 className="font-serif text-2xl font-bold text-[#1a1a1a] flex items-center gap-2.5">
+            <Sparkles className="w-5 h-5 text-[#b41e1e] shrink-0" />
+            <span>
+              {isEnglishOutput
+                ? UI_STRINGS_MY.GENERATED_ENGLISH_HEADING
+                : UI_STRINGS_MY.GENERATED_SCRIPT_HEADING}
+            </span>
+            <IosWaveIndicator className="text-[#b41e1e]/80 hidden sm:inline-flex" />
           </h2>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-stone-600 font-sans mt-1">
-            <span>မဇ္ဈိမစံနှုန်းနှင့်အညီ ပြင်ဆင်ထားသော သတင်းစာမူ</span>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#1a1a1a]/65 font-sans mt-1">
+            <span>
+              {isEnglishOutput
+                ? 'Mizzima English Desk နှင့် AP စံနှုန်းဖြင့် ပြန်ဆိုရေးသားထားသော အင်္ဂလိပ်သတင်းစာမူ'
+                : 'မဇ္ဈိမစံနှုန်းနှင့်အညီ ပြင်ဆင်ထားသော သတင်းစာမူ'}
+            </span>
             {modelInfo?.modelLabel && (
               <>
                 <span aria-hidden="true" className="text-stone-300">
                   ·
                 </span>
-                <span className="font-medium text-stone-800">
+                <span className="font-medium text-[#1a1a1a]">
                   {modelInfo.modelLabel}
                   {modelInfo.switched ? ' (Auto-Failover)' : ''}
+                </span>
+              </>
+            )}
+            {translationEngineInfo?.engineUsed === 'openai_free' && (
+              <>
+                <span aria-hidden="true" className="text-stone-300">
+                  ·
+                </span>
+                <span className="font-medium text-[#1a1a1a]">
+                  Ref: {translationEngineInfo.engineLabel}
                 </span>
               </>
             )}
@@ -151,15 +192,15 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center bg-stone-100 border border-stone-200 rounded-xl p-1">
+          <div className="flex items-center bg-[#f7f5f0] border border-[#1a1a1a]/12 rounded-[2px] p-1">
             <button
               type="button"
               onClick={() => setActiveLayout('newspaper')}
               aria-pressed={activeLayout === 'newspaper'}
-              className={`ios-pressable min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-sans font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`ios-pressable min-h-[36px] px-3 py-1.5 rounded-[2px] text-xs font-sans font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeLayout === 'newspaper'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-stone-700 hover:text-stone-900'
+                  ? 'bg-[#1a1a1a] text-white'
+                  : 'text-[#1a1a1a]/75 hover:text-[#1a1a1a]'
               }`}
             >
               <Newspaper className="w-3.5 h-3.5 shrink-0" />
@@ -169,10 +210,10 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
               type="button"
               onClick={() => setActiveLayout('bento')}
               aria-pressed={activeLayout === 'bento'}
-              className={`ios-pressable min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-sans font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`ios-pressable min-h-[36px] px-3 py-1.5 rounded-[2px] text-xs font-sans font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeLayout === 'bento'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-stone-700 hover:text-stone-900'
+                  ? 'bg-[#1a1a1a] text-white'
+                  : 'text-[#1a1a1a]/75 hover:text-[#1a1a1a]'
               }`}
             >
               <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
@@ -203,16 +244,18 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 space-y-5 min-w-0">
           {activeLayout === 'newspaper' ? (
-            <article className="bg-[#FAF8F5] text-stone-900 border border-stone-200 rounded-2xl p-5 sm:p-8 select-text">
-              <div className="border-b-2 border-stone-900 pb-3 mb-6 text-center space-y-1">
-                <p className="text-xs tracking-widest font-sans font-semibold text-stone-600 uppercase">
-                  Mizzima Newsroom Dispatch · Editorial Copy
+            <article className="bg-[#fdfcfb] text-[#1a1a1a] border border-[#1a1a1a]/15 rounded-[4px] p-5 sm:p-8 select-text">
+              <div className="border-b-2 border-[#1a1a1a] pb-3 mb-6 text-center space-y-1">
+                <p className="text-[11px] tracking-[0.16em] font-mono text-[#b41e1e] uppercase">
+                  {isEnglishOutput
+                    ? 'Mizzima English Desk · Editorial Copy'
+                    : 'Mizzima Newsroom Dispatch · Editorial Copy'}
                 </p>
                 <div className="text-xl sm:text-2xl font-bold text-stone-950 font-serif">
-                  မြန်မာသတင်းစာမူ အချော
+                  {isEnglishOutput ? 'English News Article' : 'မြန်မာသတင်းစာမူ အချော'}
                 </div>
                 <div className="flex justify-between items-center text-xs text-stone-600 font-sans border-t border-stone-200 pt-2 mt-2">
-                  <span>Mizzima House Style</span>
+                  <span>{isEnglishOutput ? 'Mizzima English / AP Style' : 'Mizzima House Style'}</span>
                   <span className="tabular-nums">
                     {mainScriptContent.length.toLocaleString()} chars
                   </span>
@@ -273,14 +316,21 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
                     return (
                       <p
                         key={idx}
-                        className="myanmar-prose text-[16px] sm:text-[17px] font-medium text-stone-950 pb-4 border-b border-stone-200"
+                        className={`${
+                          isEnglishOutput ? 'font-serif leading-relaxed' : 'myanmar-prose'
+                        } text-[16px] sm:text-[17px] font-medium text-stone-950 pb-4 border-b border-stone-200`}
                       >
                         {cleaned}
                       </p>
                     );
                   }
                   return (
-                    <p key={idx} className="myanmar-prose text-[15px] sm:text-[16px] text-stone-800">
+                    <p
+                      key={idx}
+                      className={`${
+                        isEnglishOutput ? 'font-sans leading-relaxed' : 'myanmar-prose'
+                      } text-[15px] sm:text-[16px] text-stone-800`}
+                    >
                       {cleaned}
                     </p>
                   );
@@ -350,6 +400,53 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
               />
             </div>
           )}
+
+          {generationMetadata && (
+            <footer
+              aria-label="Generated content metadata"
+              className="p-4 bg-[#f7f5f0] border border-[#1a1a1a]/12 rounded-[4px] text-xs font-sans text-[#1a1a1a]/80 space-y-2"
+            >
+              <div className="flex items-center justify-between border-b border-[#1a1a1a]/10 pb-2">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-[#b41e1e] font-semibold">
+                  Export &amp; Attribution Metadata
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
+                <div className="flex items-start gap-2 min-w-0">
+                  <Clock className="w-3.5 h-3.5 text-[#1a1a1a]/55 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <span className="font-semibold text-[#1a1a1a]">Date &amp; Time: </span>
+                    <span className="tabular-nums">{generationMetadata.generatedAt}</span>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2 min-w-0">
+                  <User className="w-3.5 h-3.5 text-[#1a1a1a]/55 shrink-0 mt-0.5" />
+                  <div className="min-w-0 break-all">
+                    <span className="font-semibold text-[#1a1a1a]">Username: </span>
+                    <span>{generationMetadata.username}</span>
+                  </div>
+                </div>
+                <div className="sm:col-span-2 flex items-start gap-2 min-w-0">
+                  <Link2 className="w-3.5 h-3.5 text-[#1a1a1a]/55 shrink-0 mt-0.5" />
+                  <div className="min-w-0 break-all">
+                    <span className="font-semibold text-[#1a1a1a]">Source Link: </span>
+                    {generationMetadata.sourceLink ? (
+                      <a
+                        href={generationMetadata.sourceLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-blue-700 hover:text-blue-900 hover:underline font-medium"
+                      >
+                        {generationMetadata.sourceLink}
+                      </a>
+                    ) : (
+                      <span className="text-[#1a1a1a]/65">No input link</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </footer>
+          )}
         </div>
 
         <aside className="lg:col-span-4 space-y-5 min-w-0">
@@ -373,7 +470,7 @@ const ScriptDisplay: React.FC<ScriptDisplayProps> = ({
                 <span aria-hidden="true" className="text-stone-300">
                   ·
                 </span>
-                <span>Mizzima Unicode</span>
+                <span>{isEnglishOutput ? 'Mizzima English' : 'Mizzima Unicode'}</span>
               </div>
             </div>
           )}

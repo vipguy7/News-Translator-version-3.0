@@ -30,7 +30,7 @@
     },
     "AuthorizedEditor": {
       "title": "AuthorizedEditor",
-      "description": "Selected editor account email granted access to the Mizzima Managing Editor Burmese glossary Excel sheet.",
+      "description": "Role-based access record managed by the glossary owner account (viewer: read/write; editor: read/write/delete).",
       "type": "object",
       "properties": {
         "email": {
@@ -39,7 +39,7 @@
         },
         "role": {
           "type": "string",
-          "enum": ["managing_editor", "editor"]
+          "enum": ["owner", "editor", "viewer", "managing_editor"]
         },
         "displayName": {
           "type": "string",
@@ -50,6 +50,10 @@
           "maxLength": 128
         },
         "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
           "type": "string",
           "format": "date-time"
         }
@@ -63,11 +67,12 @@
     },
     "EditorialGlossarySheet": {
       "title": "EditorialGlossarySheet",
-      "description": "Excel-linked workbook storing Burmese words and phrases maintained by the Mizzima Managing Editor.",
+      "description": "Excel/Google Sheet workbook metadata for the Mizzima Burmese glossary library.",
       "type": "object",
       "properties": {
         "sheetTitle": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 160
         },
         "linkedExcelUrl": {
@@ -80,7 +85,7 @@
         },
         "entries": {
           "type": "array",
-          "description": "List of Burmese glossary word and phrase entries (max 1000)"
+          "description": "Optional legacy array retained only for backward migration into entries subcollection"
         },
         "updatedByUid": {
           "type": "string",
@@ -103,9 +108,86 @@
         "sheetTitle",
         "linkedExcelUrl",
         "linkedExcelName",
-        "entries",
         "updatedByUid",
         "updatedByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GlossaryEntry": {
+      "title": "GlossaryEntry",
+      "description": "Individual Burmese glossary term document supporting role-based permissions (viewer: read/write; editor & owner: read/write/delete).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "burmeseTerm": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "preferredUsage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "avoidUsage": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "category": {
+          "type": "string",
+          "enum": ["နိုင်ငံရေး", "ဂုဏ်ပုဒ်/အမည်", "တိုင်းရင်းသား/ပါတီ", "သတ်ပုံ/ဝေါဟာရ", "အထွေထွေ"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdByEmail": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedByEmail": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "burmeseTerm",
+        "preferredUsage",
+        "avoidUsage",
+        "category",
+        "notes",
+        "createdByUid",
+        "createdByEmail",
+        "updatedByUid",
+        "updatedByEmail",
+        "updatedAtIso",
         "createdAt",
         "updatedAt"
       ]
@@ -118,11 +200,15 @@
     },
     "authorized_editors/{editorEmail}": {
       "schema": "AuthorizedEditor",
-      "description": "Allowlist of selected editor accounts permitted to view and edit the Burmese glossary Excel sheet."
+      "description": "Role-based access allowlist managed by the owner account (viewer: read/write; editor: read/write/delete)."
     },
     "editorial_glossary/{sheetId}": {
       "schema": "EditorialGlossarySheet",
-      "description": "Excel-linked Burmese words and phrases workbook managed by Mizzima Managing Editor and authorized accounts."
+      "description": "Workbook metadata document for the Mizzima Burmese glossary library."
+    },
+    "editorial_glossary/{sheetId}/entries/{entryId}": {
+      "schema": "GlossaryEntry",
+      "description": "Glossary entry documents under the workbook with granular read/write (viewer, editor, owner) and delete (editor, owner) enforcement."
     }
   }
 }

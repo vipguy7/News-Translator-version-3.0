@@ -24,7 +24,7 @@ const TextAreaInput: React.FC<TextAreaInputProps> = ({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full px-4 py-3 bg-white border border-stone-300 rounded-xl shadow-xs placeholder-stone-400 text-stone-900 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 text-sm font-sans min-h-[140px] leading-relaxed transition-colors"
+        className="w-full px-4 py-3 bg-white border border-[#1a1a1a]/18 rounded-[2px] placeholder-[#1a1a1a]/35 text-[#1a1a1a] focus:outline-none focus:ring-2 focus:ring-[#b41e1e]/15 focus:border-[#b41e1e] text-sm font-sans min-h-[140px] leading-relaxed transition-colors"
         aria-label={label}
         rows={6}
       />

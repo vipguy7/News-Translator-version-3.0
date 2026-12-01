@@ -19,6 +19,16 @@ export enum OutputLengthMode {
   LONG_FORM = 'LONG_FORM',
 }
 
+export enum OutputLanguageMode {
+  BURMESE = 'BURMESE',
+  ENGLISH = 'ENGLISH',
+}
+
+export enum EnglishTranslationStyle {
+  JOURNALIST_STYLE = 'JOURNALIST_STYLE',
+  LITERAL_ENGLISH = 'LITERAL_ENGLISH',
+}
+
 export interface WebSource {
   uri: string;
   title: string;
@@ -36,9 +46,6 @@ export interface SEOData {
 
 export type GeminiPoolModelId =
   | 'gemini-4-hydrogen'
-  | 'gemini-3.8-flash'
-  | 'gemini-3.5-flash'
-  | 'gemini-3.2-flash'
   | 'gemini-3.1-flash-lite';
 
 export type PreferredModelOption = 'auto' | GeminiPoolModelId;
@@ -54,6 +61,30 @@ export interface ModelHealthSnapshot {
   lastError: string | null;
   successCount: number;
   failoverCount: number;
+}
+
+export type TranslationEngineOption = 'auto' | 'openai_free' | 'gemini';
+export type TranslationEngineUsed = 'openai_free' | 'gemini';
+
+export interface TranslationEngineHealth {
+  id: 'openai_free';
+  label: string;
+  model?: string;
+  providerName?: string;
+  configured: boolean;
+  status: 'ready' | 'cooldown' | 'unconfigured';
+  cooldownSecondsRemaining: number;
+  lastEvent: 'ok' | 'quota_exceeded' | 'unavailable' | 'error' | null;
+  lastError: string | null;
+  successCount: number;
+  failoverCount: number;
+}
+
+export interface TranslationFailoverInfo {
+  engineUsed: TranslationEngineUsed;
+  engineLabel: string;
+  switched: boolean;
+  failoverReason?: string;
 }
 
 export interface ModelFailoverInfo {
@@ -107,6 +138,14 @@ export interface GeneratedScriptResponse {
   titlesResult?: NewsTitleGeneratorResult;
   bulletinsResult?: NewsBulletinsGeneratorResult;
   modelInfo?: ModelFailoverInfo;
+  translationEngineInfo?: TranslationFailoverInfo;
+  outputLanguage?: OutputLanguageMode;
+}
+
+export interface GenerationMetadata {
+  generatedAt: string;
+  sourceLink: string | null;
+  username: string;
 }
 
 export interface Candidate {
@@ -120,7 +159,11 @@ export type GlossaryCategory =
   | 'ဂုဏ်ပုဒ်/အမည်'
   | 'တိုင်းရင်းသား/ပါတီ'
   | 'သတ်ပုံ/ဝေါဟာရ'
+  | 'အခေါ်အဝေါ်'
+  | 'လူပုဂ္ဂိုလ်'
   | 'အထွေထွေ';
+
+export type GlossaryRole = 'owner' | 'editor' | 'viewer';
 
 export interface BurmeseGlossaryEntry {
   id: string;
@@ -131,6 +174,8 @@ export interface BurmeseGlossaryEntry {
   notes: string;
   updatedAtIso: string;
   updatedByEmail: string;
+  createdByUid?: string;
+  createdByEmail?: string;
 }
 
 export interface EditorialGlossarySheet {
@@ -144,7 +189,7 @@ export interface EditorialGlossarySheet {
 
 export interface AuthorizedEditorRecord {
   email: string;
-  role: 'managing_editor' | 'editor';
+  role: GlossaryRole;
   displayName?: string;
   addedByUid: string;
 }

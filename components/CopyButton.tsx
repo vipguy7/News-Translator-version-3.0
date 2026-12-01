@@ -86,15 +86,15 @@ const CopyButton: React.FC<CopyButtonProps> = ({
   const baseStyles =
     variant === 'primary'
       ? copied
-        ? 'min-h-[38px] px-3.5 py-1.5 bg-emerald-600 text-white shadow-xs rounded-xl'
-        : 'min-h-[38px] px-3.5 py-1.5 bg-stone-900 hover:bg-stone-800 text-white shadow-xs rounded-xl'
+        ? 'min-h-[38px] px-3.5 py-1.5 bg-emerald-700 text-white rounded-[2px]'
+        : 'min-h-[38px] px-3.5 py-1.5 bg-[#1a1a1a] hover:bg-[#b41e1e] text-white rounded-[2px]'
       : variant === 'inline'
         ? copied
-          ? 'min-h-[32px] px-2.5 py-1 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg'
-          : 'min-h-[32px] px-2.5 py-1 bg-white hover:bg-stone-100 border border-stone-200 text-stone-700 rounded-lg'
+          ? 'min-h-[32px] px-2.5 py-1 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-[2px]'
+          : 'min-h-[32px] px-2.5 py-1 bg-white hover:bg-[#f7f5f0] border border-[#1a1a1a]/15 text-[#1a1a1a] rounded-[2px]'
         : copied
-          ? 'min-h-[36px] px-3 py-1.5 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-xl'
-          : 'min-h-[36px] px-3 py-1.5 bg-stone-100 hover:bg-stone-200 border border-stone-200/80 text-stone-800 rounded-xl';
+          ? 'min-h-[36px] px-3 py-1.5 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-[2px]'
+          : 'min-h-[36px] px-3 py-1.5 bg-[#f7f5f0] hover:bg-[#1a1a1a]/10 border border-[#1a1a1a]/15 text-[#1a1a1a] rounded-[2px]';
 
   return (
     <button

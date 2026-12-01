@@ -42,6 +42,8 @@ const VALID_CATEGORIES: GlossaryCategory[] = [
   'ဂုဏ်ပုဒ်/အမည်',
   'တိုင်းရင်းသား/ပါတီ',
   'သတ်ပုံ/ဝေါဟာရ',
+  'အခေါ်အဝေါ်',
+  'လူပုဂ္ဂိုလ်',
   'အထွေထွေ',
 ];
 
@@ -88,6 +90,18 @@ async function googleApiFetch(url: string, init: RequestInit = {}): Promise<any>
   }
 
   const json = await res.json().catch(() => ({}));
+  if (res.status === 403) {
+    const errMsg = String(json?.error?.message || '');
+    if (
+      errMsg.toLowerCase().includes('insufficient') ||
+      errMsg.toLowerCase().includes('scope')
+    ) {
+      cachedGoogleAccessToken = null;
+      throw new Error(
+        'Google Sheets နှင့် Drive ခွင့်ပြုချက် (Scope) မပြည့်စုံပါ။ "Sign in / Connect Google Sheets" ကို နှိပ်၍ ခွင့်ပြုချက် ပြန်လည်ပေးအပ်ပါ။'
+      );
+    }
+  }
   if (!res.ok) {
     throw new Error(json?.error?.message || `Google API request failed (${res.status})`);
   }

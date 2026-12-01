@@ -7,7 +7,7 @@ service cloud.firestore {
     }
 
     function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function isValidEmailId(id) {
@@ -32,15 +32,32 @@ service cloud.firestore {
         && request.auth.token.email is string;
     }
 
-    function isBootstrappedManagingEditor() {
+    function isGlossaryOwner() {
       return isVerifiedUser()
         && request.auth.token.email.lower() == 'kyawnaing.media@gmail.com';
     }
 
-    function isSelectedEditor() {
+    function authRoleDocPath() {
+      return /databases/$(database)/documents/authorized_editors/$(request.auth.token.email.lower());
+    }
+
+    function hasGlossaryReadWriteRole() {
       return isVerifiedUser() && (
-        request.auth.token.email.lower() == 'kyawnaing.media@gmail.com'
-        || exists(/databases/$(database)/documents/authorized_editors/$(request.auth.token.email.lower()))
+        isGlossaryOwner()
+        || (
+          exists(authRoleDocPath())
+          && get(authRoleDocPath()).data.role in ['viewer', 'editor', 'managing_editor', 'owner']
+        )
+      );
+    }
+
+    function hasGlossaryDeleteRole() {
+      return isVerifiedUser() && (
+        isGlossaryOwner()
+        || (
+          exists(authRoleDocPath())
+          && get(authRoleDocPath()).data.role in ['editor', 'managing_editor', 'owner']
+        )
       );
     }
 
@@ -58,16 +75,18 @@ service cloud.firestore {
 
     function isValidAuthorizedEditor(data, docEmail) {
       return data.keys().hasAll(['email', 'role', 'addedByUid', 'createdAt'])
-        && data.keys().hasOnly(['email', 'role', 'addedByUid', 'displayName', 'createdAt'])
+        && data.keys().hasOnly(['email', 'role', 'addedByUid', 'displayName', 'createdAt', 'updatedAt'])
         && data.email is string
         && data.email.size() <= 254
         && data.email == docEmail
-        && data.role in ['managing_editor', 'editor']
+        && data.role in ['viewer', 'editor', 'owner', 'managing_editor']
+        && (docEmail == 'kyawnaing.media@gmail.com' || data.role in ['viewer', 'editor'])
         && data.addedByUid is string
         && data.addedByUid.size() <= 128
         && data.addedByUid == request.auth.uid
         && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
-        && data.createdAt == request.time;
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt == request.time);
     }
 
     function isValidGlossarySheet(data) {
@@ -75,7 +94,6 @@ service cloud.firestore {
           'sheetTitle',
           'linkedExcelUrl',
           'linkedExcelName',
-          'entries',
           'updatedByUid',
           'updatedByEmail',
           'createdAt',
@@ -98,13 +116,18 @@ service cloud.firestore {
         && data.linkedExcelUrl.size() <= 1000
         && data.linkedExcelName is string
         && data.linkedExcelName.size() <= 200
-        && data.entries is list
-        && data.entries.size() <= 1000
         && (
-          data.entries.size() == 0
+          !('entries' in data)
           || (
-            data.entries[0] is map
-            && data.entries[0].keys().hasAll(['id', 'burmeseTerm', 'preferredUsage', 'category'])
+            data.entries is list
+            && data.entries.size() <= 1000
+            && (
+              data.entries.size() == 0
+              || (
+                data.entries[0] is map
+                && data.entries[0].keys().hasAll(['id', 'burmeseTerm', 'preferredUsage', 'category'])
+              )
+            )
           )
         )
         && data.updatedByUid is string
@@ -113,6 +136,68 @@ service cloud.firestore {
         && data.updatedByEmail is string
         && data.updatedByEmail.size() <= 254
         && data.updatedByEmail.lower() == request.auth.token.email.lower()
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidGlossaryEntry(data, entryId) {
+      return data.keys().hasAll([
+          'id',
+          'burmeseTerm',
+          'preferredUsage',
+          'avoidUsage',
+          'category',
+          'notes',
+          'createdByUid',
+          'createdByEmail',
+          'updatedByUid',
+          'updatedByEmail',
+          'updatedAtIso',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'burmeseTerm',
+          'preferredUsage',
+          'avoidUsage',
+          'category',
+          'notes',
+          'createdByUid',
+          'createdByEmail',
+          'updatedByUid',
+          'updatedByEmail',
+          'updatedAtIso',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id == entryId
+        && data.burmeseTerm is string
+        && data.burmeseTerm.size() >= 1
+        && data.burmeseTerm.size() <= 300
+        && data.preferredUsage is string
+        && data.preferredUsage.size() >= 1
+        && data.preferredUsage.size() <= 500
+        && data.avoidUsage is string
+        && data.avoidUsage.size() <= 300
+        && data.category in ['နိုင်ငံရေး', 'ဂုဏ်ပုဒ်/အမည်', 'တိုင်းရင်းသား/ပါတီ', 'သတ်ပုံ/ဝေါဟာရ', 'အထွေထွေ']
+        && data.notes is string
+        && data.notes.size() <= 500
+        && data.createdByUid is string
+        && data.createdByUid.size() >= 1
+        && data.createdByUid.size() <= 128
+        && data.createdByEmail is string
+        && data.createdByEmail.size() <= 254
+        && data.updatedByUid is string
+        && data.updatedByUid.size() >= 1
+        && data.updatedByUid.size() <= 128
+        && data.updatedByUid == request.auth.uid
+        && data.updatedByEmail is string
+        && data.updatedByEmail.size() <= 254
+        && data.updatedByEmail.lower() == request.auth.token.email.lower()
+        && data.updatedAtIso is string
+        && data.updatedAtIso.size() <= 40
         && data.createdAt is timestamp
         && data.updatedAt == request.time;
     }
@@ -140,37 +225,98 @@ service cloud.firestore {
           request.auth.token.email.lower() == 'kyawnaing.media@gmail.com'
           || request.auth.token.email.lower() == editorEmail
         );
-      allow list: if isBootstrappedManagingEditor();
-      allow create: if isBootstrappedManagingEditor()
+      allow list: if isGlossaryOwner();
+      allow create: if isGlossaryOwner()
         && isValidEmailId(editorEmail)
-        && isValidAuthorizedEditor(incoming(), editorEmail);
-      allow update: if false;
-      allow delete: if isBootstrappedManagingEditor()
+        && isValidAuthorizedEditor(incoming(), editorEmail)
+        && incoming().createdAt == request.time;
+      allow update: if isGlossaryOwner()
+        && isValidEmailId(editorEmail)
+        && editorEmail != 'kyawnaing.media@gmail.com'
+        && isValidAuthorizedEditor(incoming(), editorEmail)
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'addedByUid', 'updatedAt']);
+      allow delete: if isGlossaryOwner()
         && isValidEmailId(editorEmail)
         && editorEmail != 'kyawnaing.media@gmail.com';
     }
 
     match /editorial_glossary/{sheetId} {
-      allow get: if isValidId(sheetId) && isSelectedEditor();
+      allow get: if isValidId(sheetId) && hasGlossaryReadWriteRole();
       allow list: if false;
       allow create: if isValidId(sheetId)
-        && isSelectedEditor()
+        && hasGlossaryReadWriteRole()
         && isValidGlossarySheet(incoming())
-        && incoming().createdAt == request.time;
+        && incoming().createdAt == request.time
+        && (!('entries' in incoming()) || incoming().entries.size() == 0);
       allow update: if isValidId(sheetId)
-        && isSelectedEditor()
+        && hasGlossaryReadWriteRole()
         && isValidGlossarySheet(incoming())
         && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'sheetTitle',
-          'linkedExcelUrl',
-          'linkedExcelName',
-          'entries',
-          'updatedByUid',
-          'updatedByEmail',
-          'updatedAt'
-        ]);
+        && (
+          (
+            hasGlossaryDeleteRole()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'sheetTitle',
+              'linkedExcelUrl',
+              'linkedExcelName',
+              'entries',
+              'updatedByUid',
+              'updatedByEmail',
+              'updatedAt'
+            ])
+          )
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'sheetTitle',
+            'linkedExcelUrl',
+            'linkedExcelName',
+            'updatedByUid',
+            'updatedByEmail',
+            'updatedAt'
+          ])
+        );
       allow delete: if false;
+
+      match /entries/{entryId} {
+        allow get: if isValidId(sheetId) && isValidId(entryId) && hasGlossaryReadWriteRole();
+        allow list: if isValidId(sheetId) && hasGlossaryReadWriteRole();
+        allow create: if isValidId(sheetId)
+          && isValidId(entryId)
+          && hasGlossaryReadWriteRole()
+          && (
+            exists(/databases/$(database)/documents/editorial_glossary/$(sheetId))
+            || existsAfter(/databases/$(database)/documents/editorial_glossary/$(sheetId))
+          )
+          && isValidGlossaryEntry(incoming(), entryId)
+          && incoming().createdByUid == request.auth.uid
+          && incoming().createdByEmail.lower() == request.auth.token.email.lower()
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(sheetId)
+          && isValidId(entryId)
+          && hasGlossaryReadWriteRole()
+          && exists(/databases/$(database)/documents/editorial_glossary/$(sheetId))
+          && isValidGlossaryEntry(incoming(), entryId)
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().createdByEmail == existing().createdByEmail
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'burmeseTerm',
+            'preferredUsage',
+            'avoidUsage',
+            'category',
+            'notes',
+            'updatedByUid',
+            'updatedByEmail',
+            'updatedAtIso',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(sheetId)
+          && isValidId(entryId)
+          && hasGlossaryDeleteRole()
+          && exists(/databases/$(database)/documents/editorial_glossary/$(sheetId));
+      }
     }
 
     match /test/connection {

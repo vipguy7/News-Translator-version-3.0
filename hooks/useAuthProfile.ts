@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -6,6 +6,7 @@ import {
   signOut,
   signInWithPopup,
   reauthenticateWithPopup,
+  linkWithPopup,
   GoogleAuthProvider,
   sendPasswordResetEmail,
   getRedirectResult,
@@ -16,8 +17,6 @@ import {
   getOrCreateUserProfile,
   updateUserApiKey,
   consumeSystemCredit,
-  checkSelectedEditorAccess,
-  sendVerificationEmailToCurrentUser,
   UserProfile,
   getLocalDateString,
 } from '../services/firebaseService';
@@ -33,6 +32,25 @@ export interface ToastNotifier {
   showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
 
+function classifyPopupAuthError(err: any) {
+  const code = String(err?.code || '');
+  const msg = String(err?.message || '');
+  const isPopupClosed =
+    code === 'auth/popup-closed-by-user' ||
+    msg.includes('auth/popup-closed-by-user') ||
+    msg.includes('popup-closed-by-user');
+  const isPopupCancelled =
+    code === 'auth/cancelled-popup-request' ||
+    msg.includes('cancelled-popup-request') ||
+    msg.includes('Pending promise');
+  const isPopupBlocked =
+    code === 'auth/popup-blocked' ||
+    msg.includes('auth/popup-blocked') ||
+    msg.toLowerCase().includes('popup blocked');
+
+  return { code, msg, isPopupClosed, isPopupCancelled, isPopupBlocked };
+}
+
 export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutReset?: () => void) {
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
@@ -45,9 +63,8 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
   const [isSubmittingAuth, setIsSubmittingAuth] = useState<boolean>(false);
   const [isSavingKey, setIsSavingKey] = useState<boolean>(false);
 
-  const [isSelectedEditor, setIsSelectedEditor] = useState<boolean>(false);
-  const [isManagingEditor, setIsManagingEditor] = useState<boolean>(false);
-  const [needsEditorEmailVerification, setNeedsEditorEmailVerification] = useState<boolean>(false);
+  const googleSignInLockRef = useRef<boolean>(false);
+  const sheetsConnectLockRef = useRef<boolean>(false);
 
   const [authEmail, setAuthEmail] = useState<string>('');
   const [authPassword, setAuthPassword] = useState<string>('');
@@ -79,16 +96,10 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
         setCurrentUser(user);
         setHasGoogleSheetsToken(Boolean(getGoogleWorkspaceAccessToken()));
         try {
-          const [profile, access] = await Promise.all([
-            getOrCreateUserProfile(user),
-            checkSelectedEditorAccess(user),
-          ]);
+          const profile = await getOrCreateUserProfile(user);
           setUserProfile(profile);
           setTempApiKey(profile.customApiKey || '');
           setCustomApiKeyForGemini(profile.customApiKey?.trim() || undefined);
-          setIsSelectedEditor(access.isAuthorized);
-          setIsManagingEditor(access.isManagingEditor);
-          setNeedsEditorEmailVerification(access.needsEmailVerification);
         } catch (err) {
           console.error('Error creating/fetching user profile:', err);
           const fallbackProfile: UserProfile = {
@@ -99,10 +110,6 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
             lastDailyReset: getLocalDateString(),
           };
           setUserProfile(fallbackProfile);
-          const access = await checkSelectedEditorAccess(user);
-          setIsSelectedEditor(access.isAuthorized);
-          setIsManagingEditor(access.isManagingEditor);
-          setNeedsEditorEmailVerification(access.needsEmailVerification);
         }
       } else {
         setCurrentUser(null);
@@ -110,9 +117,6 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
         setCustomApiKeyForGemini(undefined);
         clearGoogleWorkspaceAccessToken();
         setHasGoogleSheetsToken(false);
-        setIsSelectedEditor(false);
-        setIsManagingEditor(false);
-        setNeedsEditorEmailVerification(false);
       }
       setAuthLoading(false);
     });
@@ -132,6 +136,12 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
       }
     }
   }, [currentUser]);
+
+  const createBasicGoogleProvider = useCallback(() => {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    return provider;
+  }, []);
 
   const createWorkspaceGoogleProvider = useCallback(() => {
     const provider = new GoogleAuthProvider();
@@ -154,7 +164,7 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
         await sendPasswordResetEmail(auth, authEmail.trim());
         setResetEmailSent(true);
       } catch (err: any) {
-        console.error(err);
+        console.warn('Password reset warning:', err?.code || err?.message);
         if (err.code === 'auth/user-not-found') {
           setAuthError('ဤအီးမေးလ်ဖြင့် ဖွင့်ထားသောအကောင့်မရှိပါ။');
         } else if (err.code === 'auth/invalid-email') {
@@ -185,7 +195,7 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
           await signInWithEmailAndPassword(auth, authEmail.trim(), authPassword);
         }
       } catch (err: any) {
-        console.error(err);
+        console.warn('Email/Password auth warning:', err?.code || err?.message);
         if (err.code === 'auth/weak-password') {
           setAuthError('စကားဝှက်သည် အနည်းဆုံး စာလုံး ၆ လုံး ရှိရမည်။');
         } else if (err.code === 'auth/email-already-in-use') {
@@ -203,54 +213,88 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
   );
 
   const handleGoogleSignIn = useCallback(async () => {
-    if (isGoogleSigningIn) return;
+    if (googleSignInLockRef.current || isGoogleSigningIn) return;
+    googleSignInLockRef.current = true;
     setAuthError(null);
     setIsGoogleSigningIn(true);
-    const provider = createWorkspaceGoogleProvider();
+    const provider = createBasicGoogleProvider();
     try {
-      const result = await signInWithPopup(auth, provider);
-      const credential = GoogleAuthProvider.credentialFromResult(result);
-      if (credential?.accessToken) {
-        setGoogleWorkspaceAccessToken(credential.accessToken);
-        setHasGoogleSheetsToken(true);
-      }
+      await signInWithPopup(auth, provider);
     } catch (err: any) {
-      console.error('Google Sign-In error:', err);
-      const code = err?.code || '';
-      const msg = err?.message || '';
+      const { code, msg, isPopupClosed, isPopupCancelled, isPopupBlocked } =
+        classifyPopupAuthError(err);
 
-      if (code === 'auth/popup-closed-by-user') {
-        setAuthError('Google အကောင့်ရွေးချယ်မှု popup window ကို ပိတ်လိုက်သောကြောင့် အကောင့်မဝင်နိုင်သေးပါ။');
-      } else if (
-        code === 'auth/cancelled-popup-request' ||
-        msg.includes('cancelled-popup-request') ||
-        msg.includes('Pending promise')
-      ) {
-        setAuthError('ယခင် Google အကောင့်ဝင်ရောက်မှု လုပ်ဆောင်ချက်ကို ပယ်ဖျက်လိုက်ပါသည်။ ထပ်မံကြိုးစားကြည့်ပါ။');
-      } else if (code === 'auth/popup-blocked' || msg.includes('popup')) {
-        setAuthError('ဘရောက်ဇာမှ Google Login popup ကို ပိတ်ထားပါသည်။ အီးမေးလ်/စကားဝှက်ဖြင့် ဝင်ရောက်ပေးပါ။');
+      if (isPopupClosed) {
+        console.info('Google Sign-In popup closed before completion.');
+        setAuthError(
+          'Google အကောင့်ရွေးချယ်မှု popup ကို ပိတ်လိုက်ပါသည်။ ထပ်မံကြိုးစားနိုင်ပါသည် သို့မဟုတ် အီးမေးလ်နှင့် စကားဝှက်ဖြင့် ဝင်ရောက်ပါ။'
+        );
+      } else if (isPopupCancelled) {
+        console.info('Google Sign-In popup request superseded.');
+        setAuthError(
+          'ယခင် Google အကောင့်ဝင်ရောက်မှု လုပ်ဆောင်ချက်ကို ပယ်ဖျက်လိုက်ပါသည်။ ထပ်မံနှိပ်၍ ဝင်ရောက်ပါ။'
+        );
+      } else if (isPopupBlocked) {
+        console.warn('Google Sign-In popup blocked by browser.');
+        setAuthError(
+          'ဘရောက်ဇာမှ Google Login popup ကို ပိတ်ထားပါသည်။ Popup ခွင့်ပြုပေးပါ သို့မဟုတ် အီးမေးလ်/စကားဝှက်ဖြင့် ဝင်ရောက်ပါ။'
+        );
       } else if (code === 'auth/unauthorized-domain') {
-        setAuthError('ဤ Domain လိပ်စာအား Firebase Authentication တွင် ခွင့်မပြုထားသေးပါ။ အီးမေးလ်နှင့် စကားဝှက်ဖြင့် ဝင်ရောက်ပေးပါ။');
+        console.warn('Google Sign-In unauthorized domain:', window.location.hostname);
+        setAuthError(
+          'ဤ Domain လိပ်စာအား Firebase Authentication တွင် ခွင့်မပြုထားသေးပါ။ အီးမေးလ်နှင့် စကားဝှက်ဖြင့် ဝင်ရောက်ပေးပါ။'
+        );
       } else if (code === 'auth/operation-not-allowed') {
-        setAuthError('Firebase Console တွင် Google Sign-in provider အား ဖွင့်ထားခြင်း မရှိသေးပါ။ အီးမေးလ်နှင့် စကားဝှက်ဖြင့် ဝင်ရောက်ပေးပါ။');
+        console.warn('Google Sign-In provider disabled.');
+        setAuthError(
+          'Firebase Console တွင် Google Sign-in provider အား ဖွင့်ထားခြင်း မရှိသေးပါ။ အီးမေးလ်နှင့် စကားဝှက်ဖြင့် ဝင်ရောက်ပေးပါ။'
+        );
       } else if (code === 'auth/account-exists-with-different-credential') {
-        setAuthError('ဤအီးမေးလ်ဖြင့် စကားဝှက်အသုံးပြု၍ အကောင့်ဖွင့်ထားပြီး ဖြစ်သည်။ စကားဝှက်ဖြင့် ဝင်ရောက်ပါ။');
+        console.warn('Account exists with different credential.');
+        setAuthError(
+          'ဤအီးမေးလ်ဖြင့် စကားဝှက်အသုံးပြု၍ အကောင့်ဖွင့်ထားပြီး ဖြစ်သည်။ စကားဝှက်ဖြင့် ဝင်ရောက်ပါ။'
+        );
       } else {
+        console.warn('Google Sign-In warning:', code || msg);
         setAuthError(msg || 'Google ဖြင့် အကောင့်ဝင်ရောက်မှု မအောင်မြင်ပါ။');
       }
     } finally {
+      googleSignInLockRef.current = false;
       setIsGoogleSigningIn(false);
     }
-  }, [isGoogleSigningIn, createWorkspaceGoogleProvider]);
+  }, [isGoogleSigningIn, createBasicGoogleProvider]);
 
   const connectGoogleSheets = useCallback(async (): Promise<boolean> => {
-    if (isConnectingGoogleSheets) return false;
+    if (sheetsConnectLockRef.current || isConnectingGoogleSheets) return false;
+    sheetsConnectLockRef.current = true;
     setIsConnectingGoogleSheets(true);
     const provider = createWorkspaceGoogleProvider();
     try {
-      const result = auth.currentUser
-        ? await reauthenticateWithPopup(auth.currentUser, provider)
-        : await signInWithPopup(auth, provider);
+      const user = auth.currentUser;
+      let result;
+
+      if (!user) {
+        result = await signInWithPopup(auth, provider);
+      } else {
+        const hasGoogleProvider = user.providerData.some((p) => p.providerId === 'google.com');
+        if (hasGoogleProvider) {
+          result = await reauthenticateWithPopup(user, provider);
+        } else {
+          try {
+            result = await linkWithPopup(user, provider);
+          } catch (linkErr: any) {
+            if (
+              linkErr?.code === 'auth/credential-already-in-use' ||
+              linkErr?.code === 'auth/provider-already-linked'
+            ) {
+              result = await signInWithPopup(auth, provider);
+            } else {
+              throw linkErr;
+            }
+          }
+        }
+      }
+
       const credential = GoogleAuthProvider.credentialFromResult(result);
       if (!credential?.accessToken) {
         throw new Error('Google Sheets ချိတ်ဆက်ခွင့် Token မရရှိပါ။');
@@ -260,10 +304,22 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
       notify('Google Sheets နှင့် Google Drive ကို ချိတ်ဆက်ပြီးပါပြီ။', 'success');
       return true;
     } catch (err: any) {
-      console.error('Connect Google Sheets error:', err);
-      notify(err?.message || 'Google Sheets ချိတ်ဆက်ခြင်း မအောင်မြင်ပါ။', 'error');
+      const { code, msg, isPopupClosed, isPopupCancelled, isPopupBlocked } =
+        classifyPopupAuthError(err);
+
+      if (isPopupClosed || isPopupCancelled) {
+        console.info('Google Sheets connection popup closed before completion.');
+        notify('Google Sheets ခွင့်ပြုချက် popup ကို ပိတ်လိုက်ပါသည်။ လိုအပ်ပါက ထပ်မံချိတ်ဆက်နိုင်ပါသည်။', 'info');
+      } else if (isPopupBlocked) {
+        console.warn('Google Sheets popup blocked by browser.');
+        notify('ဘရောက်ဇာမှ Google Popup ကို ပိတ်ထားပါသည်။ Popup ခွင့်ပြုပြီး ထပ်မံကြိုးစားပါ။', 'error');
+      } else {
+        console.warn('Connect Google Sheets warning:', code || msg);
+        notify(msg || 'Google Sheets ချိတ်ဆက်ခြင်း မအောင်မြင်ပါ။', 'error');
+      }
       return false;
     } finally {
+      sheetsConnectLockRef.current = false;
       setIsConnectingGoogleSheets(false);
     }
   }, [isConnectingGoogleSheets, createWorkspaceGoogleProvider, notify]);
@@ -315,15 +371,6 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
     setIsPolicyOpen(false);
   }, []);
 
-  const handleSendVerificationEmail = useCallback(async () => {
-    try {
-      await sendVerificationEmailToCurrentUser();
-      notify('အီးမေးလ်အတည်ပြုလင့်ခ် ပေးပို့ပြီးပါပြီ။ Inbox ကို စစ်ဆေးပါ။', 'success');
-    } catch (err: any) {
-      notify(err?.message || 'အတည်ပြုလင့်ခ် ပေးပို့ခြင်း မအောင်မြင်ပါ။', 'error');
-    }
-  }, [notify]);
-
   const executeWithCreditCheck = useCallback(
     async <T,>(actionFn: () => Promise<T>): Promise<T> => {
       if (!currentUser || !userProfile) {
@@ -355,9 +402,6 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
     hasGoogleSheetsToken,
     isSubmittingAuth,
     isSavingKey,
-    isSelectedEditor,
-    isManagingEditor,
-    needsEditorEmailVerification,
     authEmail,
     setAuthEmail,
     authPassword,
@@ -382,7 +426,6 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
     handleSignOut,
     handleSaveApiKey,
     handleAgreePolicy,
-    handleSendVerificationEmail,
     executeWithCreditCheck,
   };
 }

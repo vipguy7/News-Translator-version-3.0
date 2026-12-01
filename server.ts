@@ -1,14 +1,15 @@
+import fs from 'fs';
 import express from 'express';
 import path from 'path';
 import cors from 'cors';
 import 'dotenv/config';
-import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, ThinkingLevel, Type } from "@google/genai";
 import { JSDOM } from 'jsdom';
 import { Readability } from '@mozilla/readability';
 
 import { 
     SYSTEM_INSTRUCTION_PROOFREADER,
+    SYSTEM_INSTRUCTION_ENGLISH_COPY_EDITOR,
     SYSTEM_INSTRUCTION_SEO_OPTIMIZER,
     SYSTEM_INSTRUCTION_TITLE_GENERATOR,
     SYSTEM_INSTRUCTION_BULLETINS_GENERATOR,
@@ -18,10 +19,17 @@ import {
     generateContentWithAutoFailover,
     getPoolHealthSnapshot,
 } from './server/geminiModelManager.js';
+import {
+    diagnoseOpenAITranslate,
+    getOpenAITranslateHealthSnapshot,
+    isOpenAITranslateConfigured,
+    isOpenAITranslateInCooldown,
+    translateWithOpenAI,
+} from './server/openaiTranslateService.js';
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
 
   app.use(cors());
   app.use(express.json({ limit: '50mb' }));
@@ -48,9 +56,14 @@ async function startServer() {
 
   // API Routes
 
+  app.get('/api/health', (_req, res) => {
+    res.status(200).json({ status: 'ok', port: PORT });
+  });
+
   app.get('/api/model-health', (_req, res) => {
     res.json({
       models: getPoolHealthSnapshot(),
+      translationEngine: getOpenAITranslateHealthSnapshot(),
     });
   });
 
@@ -93,13 +106,92 @@ async function startServer() {
 
   app.post('/api/translate', async (req, res) => {
     try {
-      const { text, systemInstruction, preferredModel } = req.body;
+      const {
+        text,
+        sourceText,
+        sourceLang,
+        targetLang,
+        systemInstruction,
+        preferredModel,
+        preferredTranslationEngine,
+      } = req.body;
+
+      const enginePref: 'auto' | 'openai_free' | 'gemini' =
+        preferredTranslationEngine === 'openai_free' ||
+        preferredTranslationEngine === 'gemini'
+          ? preferredTranslationEngine
+          : 'auto';
+
+      const validLangPair =
+        typeof sourceText === 'string' &&
+        sourceText.trim().length > 0 &&
+        (sourceLang === 'en' || sourceLang === 'my') &&
+        (targetLang === 'en' || targetLang === 'my') &&
+        sourceLang !== targetLang;
+
+      const wantOpenAI = enginePref !== 'gemini';
+      const openAIConfigured = isOpenAITranslateConfigured();
+      const canTryOpenAI =
+        wantOpenAI &&
+        validLangPair &&
+        openAIConfigured &&
+        (enginePref === 'openai_free' || !isOpenAITranslateInCooldown());
+
+      let failoverReason: string | undefined = undefined;
+      let attemptedOrSkippedOpenAI = false;
+
+      if (canTryOpenAI) {
+        attemptedOrSkippedOpenAI = true;
+        try {
+          const openAIResult = await translateWithOpenAI(
+            sourceText,
+            sourceLang,
+            targetLang,
+            typeof systemInstruction === 'string' ? systemInstruction : undefined
+          );
+          return res.json({
+            translatedText: openAIResult.translatedText,
+            translationEngineInfo: {
+              engineUsed: 'openai_free',
+              engineLabel: `OpenAI Free (${openAIResult.model})`,
+              switched: false,
+            },
+          });
+        } catch (openAIErr: any) {
+          failoverReason = String(
+            openAIErr?.message || 'OpenAI Free Service temporarily unavailable'
+          )
+            .replace(/\s+/g, ' ')
+            .trim();
+          console.info(
+            `[Translate] OpenAI Free Service unavailable; switched to Gemini automatically (${failoverReason}).`
+          );
+        }
+      } else if (wantOpenAI && validLangPair && openAIConfigured && isOpenAITranslateInCooldown()) {
+        attemptedOrSkippedOpenAI = true;
+        failoverReason = 'OpenAI Free Service is in temporary cooldown';
+      } else if (enginePref === 'openai_free' && !openAIConfigured) {
+        attemptedOrSkippedOpenAI = true;
+        failoverReason = 'OPENAI_API_KEY is not configured on the server';
+      }
+
+      const geminiPromptText =
+        typeof text === 'string' && text.trim().length > 0
+          ? text
+          : typeof sourceText === 'string'
+            ? sourceText
+            : '';
+
+      if (!geminiPromptText.trim()) {
+        return res.status(400).json({ error: 'Translation text is required.' });
+      }
+
       const ai = getAiClient(req);
 
       const { response, modelInfo } = await generateContentWithAutoFailover(
         ai,
         {
-          contents: [{ role: 'user', parts: [{ text }] }],
+          contents: [{ role: 'user', parts: [{ text: geminiPromptText }] }],
           config: {
             systemInstruction: systemInstruction,
           },
@@ -107,7 +199,16 @@ async function startServer() {
         { preferredModel }
       );
 
-      res.json({ translatedText: response.text || '', modelInfo });
+      res.json({
+        translatedText: response.text || '',
+        modelInfo,
+        translationEngineInfo: {
+          engineUsed: 'gemini',
+          engineLabel: `Gemini (${modelInfo.modelLabel})`,
+          switched: attemptedOrSkippedOpenAI,
+          failoverReason: attemptedOrSkippedOpenAI ? failoverReason : undefined,
+        },
+      });
     } catch (error: any) {
       console.error('Error in /api/translate:', error);
       res.status(500).json({ error: error.message });
@@ -116,12 +217,17 @@ async function startServer() {
 
   app.post('/api/proofread', async (req, res) => {
     try {
-      const { script, customRulesText, preferredModel } = req.body;
+      const { script, customRulesText, preferredModel, outputLanguage } = req.body;
       const ai = getAiClient(req);
 
+      const baseInstruction =
+        outputLanguage === 'ENGLISH'
+          ? SYSTEM_INSTRUCTION_ENGLISH_COPY_EDITOR
+          : SYSTEM_INSTRUCTION_PROOFREADER;
+
       const fullInstruction = customRulesText
-        ? `${SYSTEM_INSTRUCTION_PROOFREADER}\n\n${customRulesText}`
-        : SYSTEM_INSTRUCTION_PROOFREADER;
+        ? `${baseInstruction}\n\n${customRulesText}`
+        : baseInstruction;
 
       const { response, modelInfo } = await generateContentWithAutoFailover(
         ai,
@@ -143,8 +249,20 @@ async function startServer() {
 
   app.post('/api/generate-seo', async (req, res) => {
     try {
-      const { script, preferredModel } = req.body;
+      const { script, preferredModel, outputLanguage } = req.body;
       const ai = getAiClient(req);
+
+      const seoInstruction =
+        outputLanguage === 'ENGLISH'
+          ? `You are a strategic SEO architect for Mizzima English Digital Media. Analyze the English news script and extract high-impact metadata compliant with AP & Mizzima English newsroom terminology.
+
+**Required Outputs (in valid JSON):**
+1. **optimizedTitle**: A crisp, objective, high-CTR English headline (AP style, digits for numbers, single quotes ' ' if quoting, no 'Why' clickbait, no ordinary private names, Mizzima English terms such as 'junta forces', 'the military junta', 'Karenni State', Myanmar-only honorifics 'U'/'Daw'/'Ko'/'Ma').
+2. **hashtags**: Exactly 3 high-impact English SEO tags derived from the story (without leading #).
+3. **metaDescription**: A concise, factual English snippet (under 160 chars) aligned with Mizzima terminology.
+
+Return ONLY a valid JSON object.`
+          : SYSTEM_INSTRUCTION_SEO_OPTIMIZER;
 
       const { response, modelInfo } = await generateContentWithAutoFailover(
         ai,
@@ -156,7 +274,7 @@ async function startServer() {
             },
           ],
           config: {
-            systemInstruction: SYSTEM_INSTRUCTION_SEO_OPTIMIZER,
+            systemInstruction: seoInstruction,
             responseMimeType: 'application/json',
           },
         },
@@ -174,12 +292,37 @@ async function startServer() {
 
   app.post('/api/generate-titles', async (req, res) => {
     try {
-      const { content, customRulesText, preferredModel } = req.body;
+      const { content, customRulesText, preferredModel, outputLanguage } = req.body;
       const ai = getAiClient(req);
 
+      const baseInstruction =
+        outputLanguage === 'ENGLISH'
+          ? `You are Mizzima English Desk's Senior SEO Headline Strategist. Generate 5 distinct, SEO-optimized English news titles for the provided source article/script while strictly enforcing Mizzima English & AP House Style.
+
+MANDATORY HEADLINE RULES:
+- Use digits for all numbers in headlines (e.g., '5 killed', '12 days').
+- Use single quotes (' ') for quoted words inside headlines.
+- NEVER start a headline with 'Why' clickbait, and NEVER invent or insert any person's name not present in the source content.
+- Retain 'U', 'Daw', 'Ko', 'Ma' ONLY for Myanmar/Burmese personal names — NEVER in front of international/foreign names.
+- Use Mizzima English political terminology ('junta forces', 'the military junta', 'Karenni State') and standardized spellings for international officials.
+- Cover 5 distinct publishing angles:
+  1. SEO Google Search Headline (high search intent keywords first)
+  2. Breaking / Push Notification Title (crisp, immediate impact)
+  3. Social Media / Facebook Share Headline (compelling yet factual, zero clickbait)
+  4. YouTube / Video News Title (clear topic + strong search hook)
+  5. Broadsheet / Official Editorial Headline (formal, authoritative)
+- Include 'primaryKeyword' (top English SEO search phrase) and 'hashtags' (array of EXACTLY 3 English SEO hashtags without #).
+- Return strictly valid JSON matching the schema.`
+          : SYSTEM_INSTRUCTION_TITLE_GENERATOR;
+
       const fullInstruction = customRulesText
-        ? `${SYSTEM_INSTRUCTION_TITLE_GENERATOR}\n\n${customRulesText}`
-        : SYSTEM_INSTRUCTION_TITLE_GENERATOR;
+        ? `${baseInstruction}\n\n${customRulesText}`
+        : baseInstruction;
+
+      const userPrompt =
+        outputLanguage === 'ENGLISH'
+          ? `Generate 5 SEO-optimized Mizzima English news titles, primary keyword, and 3 hashtags for the following content:\n\n${String(content || '').substring(0, 12000)}`
+          : `Generate 5 SEO-optimized Mizzima Burmese news titles, primary keyword, and 3 hashtags for the following content:\n\n${String(content || '').substring(0, 12000)}`;
 
       const { response, modelInfo } = await generateContentWithAutoFailover(
         ai,
@@ -189,7 +332,7 @@ async function startServer() {
               role: 'user',
               parts: [
                 {
-                  text: `Generate 5 SEO-optimized Mizzima Burmese news titles, primary keyword, and 3 hashtags for the following content:\n\n${String(content || '').substring(0, 12000)}`,
+                  text: userPrompt,
                 },
               ],
             },
@@ -235,12 +378,33 @@ async function startServer() {
 
   app.post('/api/generate-bulletins', async (req, res) => {
     try {
-      const { content, customRulesText, preferredModel } = req.body;
+      const { content, customRulesText, preferredModel, outputLanguage } = req.body;
       const ai = getAiClient(req);
 
+      const baseInstruction =
+        outputLanguage === 'ENGLISH'
+          ? `You are Mizzima English Desk's Senior Digital & Broadcast Bulletin Editor. Generate SEO-optimized English News Bulletins summarizing the provided source article/script for rapid audience scanning, social feeds, and broadcast tickers, strictly enforcing Mizzima English & AP House Style.
+
+MANDATORY RULES:
+- Enforce Mizzima English House Style (use 'U', 'Daw', 'Ko', 'Ma' ONLY on Myanmar/Burmese names — NEVER on international/foreign names; never add names not in the original source; expand EAO/political acronyms on first mention; use 'junta forces', 'the military junta', 'Karenni State').
+- If the story involves violence, suicide, murder, graphic violence, or child harm, ensure the first bulletin item clearly notes a Content Warning and protects child identities / omits suicide methods.
+- Produce 4 concise, high-signal English SEO bulletins covering:
+  1. Core Breaking Fact
+  2. Key Details & Figures
+  3. Context / Official Stance
+  4. Impact / What Happens Next
+- Also produce 'tickerLine' (1 single-sentence live broadcast ticker summary in English under 140 characters) and 'hashtags' (array of EXACTLY 3 English SEO hashtags without #).
+- Return strictly valid JSON matching the schema.`
+          : SYSTEM_INSTRUCTION_BULLETINS_GENERATOR;
+
       const fullInstruction = customRulesText
-        ? `${SYSTEM_INSTRUCTION_BULLETINS_GENERATOR}\n\n${customRulesText}`
-        : SYSTEM_INSTRUCTION_BULLETINS_GENERATOR;
+        ? `${baseInstruction}\n\n${customRulesText}`
+        : baseInstruction;
+
+      const userPrompt =
+        outputLanguage === 'ENGLISH'
+          ? `Generate SEO-optimized English news bulletins, a live broadcast ticker line, and 3 hashtags for the following content:\n\n${String(content || '').substring(0, 12000)}`
+          : `Generate SEO-optimized Burmese news bulletins, a live broadcast ticker line, and 3 hashtags for the following content:\n\n${String(content || '').substring(0, 12000)}`;
 
       const { response, modelInfo } = await generateContentWithAutoFailover(
         ai,
@@ -250,7 +414,7 @@ async function startServer() {
               role: 'user',
               parts: [
                 {
-                  text: `Generate SEO-optimized Burmese news bulletins, a live broadcast ticker line, and 3 hashtags for the following content:\n\n${String(content || '').substring(0, 12000)}`,
+                  text: userPrompt,
                 },
               ],
             },
@@ -296,8 +460,22 @@ async function startServer() {
 
   app.post('/api/categorize-news', async (req, res) => {
     try {
-      const { script, preferredModel } = req.body;
+      const { script, preferredModel, outputLanguage } = req.body;
       const ai = getAiClient(req);
+
+      const categorizerInstruction =
+        outputLanguage === 'ENGLISH'
+          ? `You are an expert news classifier for Mizzima English Media. Analyze the news script and categorize it into the single most appropriate English category from this list:
+- General News
+- Politics
+- Economy
+- Social Issues
+- Technology
+- Health
+- Sports
+
+Return ONLY the English category name.`
+          : SYSTEM_INSTRUCTION_CATEGORIZER;
 
       const { response, modelInfo } = await generateContentWithAutoFailover(
         ai,
@@ -309,13 +487,15 @@ async function startServer() {
             },
           ],
           config: {
-            systemInstruction: SYSTEM_INSTRUCTION_CATEGORIZER,
+            systemInstruction: categorizerInstruction,
           },
         },
         { preferredModel }
       );
 
-      const category = response.text?.trim() || 'သတင်းဖော်ပြချက် (General News)';
+      const fallbackCategory =
+        outputLanguage === 'ENGLISH' ? 'General News' : 'သတင်းဖော်ပြချက် (General News)';
+      const category = response.text?.trim() || fallbackCategory;
       res.json({ category, modelInfo });
     } catch (error: any) {
       console.error('Error in /api/categorize-news:', error);
@@ -323,68 +503,258 @@ async function startServer() {
     }
   });
 
+  const isDisallowedHost = (hostname: string): boolean => {
+    const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (
+      h === 'localhost' ||
+      h === '0.0.0.0' ||
+      h === '::1' ||
+      h.endsWith('.local') ||
+      h.startsWith('127.') ||
+      h.startsWith('10.') ||
+      h.startsWith('169.254.') ||
+      h.startsWith('192.168.') ||
+      h.startsWith('fc') ||
+      h.startsWith('fd') ||
+      h.startsWith('fe80:')
+    ) {
+      return true;
+    }
+    const match172 = h.match(/^172\.(\d+)\./);
+    if (match172) {
+      const secondOctet = Number(match172[1]);
+      if (secondOctet >= 16 && secondOctet <= 31) return true;
+    }
+    return false;
+  };
+
+  const isLikelyChallengeText = (text: string): boolean => {
+    const trimmed = text.trim();
+    if (trimmed.length >= 900) return false;
+    const lower = trimmed.toLowerCase();
+    return (
+      lower.includes('just a moment') ||
+      lower.includes('enable javascript') ||
+      lower.includes('checking your browser') ||
+      lower.includes('attention required') ||
+      lower.includes('cf-browser-verification') ||
+      lower.includes('verify you are human') ||
+      lower.includes('please turn javascript on')
+    );
+  };
+
+  const extractArticleFromHtml = (html: string, targetUrl: string) => {
+    const dom = new JSDOM(html, { url: targetUrl });
+    const doc = dom.window.document;
+
+    const reader = new Readability(doc.cloneNode(true) as Document);
+    const article = reader.parse();
+    const readerText = article?.textContent?.trim() || '';
+
+    if (readerText.length >= 150 && !isLikelyChallengeText(readerText)) {
+      return {
+        title: article?.title || doc.title || '',
+        content: readerText,
+        excerpt: article?.excerpt || '',
+      };
+    }
+
+    // Fallback DOM extraction for pages where Readability is too strict
+    doc
+      .querySelectorAll('script, style, noscript, iframe, svg, nav, header, footer, aside, form')
+      .forEach((el) => el.remove());
+
+    const mainContainer =
+      doc.querySelector('article') ||
+      doc.querySelector('[role="main"]') ||
+      doc.querySelector('main') ||
+      doc.body;
+
+    const paragraphText = Array.from(mainContainer?.querySelectorAll('p, h1, h2, h3, li') || [])
+      .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim())
+      .filter((t) => t.length >= 25)
+      .join('\n\n');
+
+    const fallbackText =
+      paragraphText.length >= 120
+        ? paragraphText
+        : (mainContainer?.textContent || '').replace(/\s+/g, ' ').trim();
+
+    const ogTitle =
+      doc.querySelector('meta[property="og:title"]')?.getAttribute('content') ||
+      doc.title ||
+      '';
+    const ogDesc =
+      doc.querySelector('meta[property="og:description"]')?.getAttribute('content') ||
+      doc.querySelector('meta[name="description"]')?.getAttribute('content') ||
+      '';
+
+    if (fallbackText && !isLikelyChallengeText(fallbackText)) {
+      return {
+        title: article?.title || ogTitle,
+        content: fallbackText,
+        excerpt: article?.excerpt || ogDesc,
+      };
+    }
+
+    return null;
+  };
+
+  const findAvailableChromePath = (puppeteer: any): string | undefined => {
+    const candidates = [
+      process.env.PUPPETEER_EXECUTABLE_PATH,
+      (() => {
+        try {
+          return typeof puppeteer?.executablePath === 'function'
+            ? puppeteer.executablePath()
+            : undefined;
+        } catch {
+          return undefined;
+        }
+      })(),
+      '/usr/bin/google-chrome',
+      '/usr/bin/google-chrome-stable',
+      '/usr/bin/chromium',
+      '/usr/bin/chromium-browser',
+      '/snap/bin/chromium',
+    ];
+
+    for (const candidate of candidates) {
+      if (candidate && fs.existsSync(candidate)) {
+        return candidate;
+      }
+    }
+    return undefined;
+  };
+
   app.post('/api/scrape-url', async (req, res) => {
     let browser;
     try {
-      const { url } = req.body;
-      const puppeteer = await import('puppeteer').then(m => m.default);
-      
-      browser = await puppeteer.launch({
-        args: [
-          '--no-sandbox', 
-          '--disable-setuid-sandbox', 
-          '--disable-dev-shm-usage',
-          '--disable-accelerated-2d-canvas',
-          '--no-first-run',
-          '--no-zygote',
-          '--single-process', // helpful in some container environments
-          '--disable-gpu'
-        ],
-        headless: true
-      });
-
-      const page = await browser.newPage();
-      
-      // Optimization: Block unnecessary resources
-      await page.setRequestInterception(true);
-      page.on('request', (request) => {
-        const resourceType = request.resourceType();
-        if (['image', 'stylesheet', 'font', 'media', 'other'].includes(resourceType)) {
-          request.abort();
-        } else {
-          request.continue();
-        }
-      });
-
-      await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36');
-      await page.setViewport({ width: 1280, height: 800 });
-
-      // Navigate with a generous timeout
-      await page.goto(url, { 
-        waitUntil: 'networkidle2', 
-        timeout: 45000 
-      });
-
-      // Extra wait for some SPAs
-      await new Promise(resolve => setTimeout(resolve, 2000));
-
-      const html = await page.content();
-      const dom = new JSDOM(html, { url });
-      const reader = new Readability(dom.window.document);
-      const article = reader.parse();
-
-      if (!article || !article.textContent) {
-          throw new Error('Could not extract meaningful content from the URL. The page might be protected or empty.');
+      const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+      if (!rawUrl) {
+        return res.status(400).json({ error: 'ကျေးဇူးပြု၍ URL လင့်ခ် ထည့်သွင်းပေးပါ။ (URL is required)' });
       }
 
-      res.json({ 
-          title: article.title,
-          content: article.textContent.trim(),
-          excerpt: article.excerpt
-      });
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(rawUrl);
+      } catch {
+        return res.status(400).json({ error: 'URL ပုံစံ မမှန်ကန်ပါ။ (Invalid URL format)' });
+      }
+
+      if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+        return res.status(400).json({ error: 'HTTP သို့မဟုတ် HTTPS URL များကိုသာ လက်ခံပါသည်။' });
+      }
+
+      if (isDisallowedHost(parsedUrl.hostname)) {
+        return res.status(400).json({ error: 'ပြင်ပအများသုံး URL မဟုတ်ပါ။' });
+      }
+
+      // 1) Fast, container-safe HTTP fetch + JSDOM + Readability (no Chrome required)
+      let directError: string | null = null;
+      let partialResult: { title: string; content: string; excerpt: string } | null = null;
+
+      try {
+        const response = await fetch(parsedUrl.toString(), {
+          method: 'GET',
+          redirect: 'follow',
+          signal: AbortSignal.timeout(20000),
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.9,my;q=0.8',
+            'Cache-Control': 'no-cache',
+          },
+        });
+
+        if (response.ok) {
+          const contentType = (response.headers.get('content-type') || '').toLowerCase();
+          if (
+            !contentType ||
+            contentType.includes('text/html') ||
+            contentType.includes('application/xhtml') ||
+            contentType.includes('text/plain') ||
+            contentType.includes('xml')
+          ) {
+            const html = await response.text();
+            const extracted = extractArticleFromHtml(html, response.url || parsedUrl.toString());
+            if (extracted && extracted.content.length >= 200) {
+              return res.json(extracted);
+            }
+            if (extracted && extracted.content.length >= 60) {
+              partialResult = extracted;
+            }
+          } else {
+            directError = `Unsupported content type: ${contentType}`;
+          }
+        } else {
+          directError = `HTTP ${response.status} ${response.statusText}`;
+        }
+      } catch (fetchErr: any) {
+        directError = fetchErr?.message || 'Direct fetch failed';
+      }
+
+      // 2) Optional Puppeteer browser fallback ONLY if a Chrome/Chromium binary is actually available
+      const puppeteer = await import('puppeteer').then((m) => m.default);
+      const executablePath = findAvailableChromePath(puppeteer);
+
+      if (executablePath) {
+        browser = await puppeteer.launch({
+          executablePath,
+          args: [
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
+            '--disable-dev-shm-usage',
+            '--disable-accelerated-2d-canvas',
+            '--no-first-run',
+            '--no-zygote',
+            '--single-process',
+            '--disable-gpu',
+          ],
+          headless: true,
+        });
+
+        const page = await browser.newPage();
+        await page.setRequestInterception(true);
+        page.on('request', (request) => {
+          const resourceType = request.resourceType();
+          if (['image', 'stylesheet', 'font', 'media', 'other'].includes(resourceType)) {
+            request.abort();
+          } else {
+            request.continue();
+          }
+        });
+
+        await page.setUserAgent(
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+        );
+        await page.setViewport({ width: 1280, height: 800 });
+        await page.goto(parsedUrl.toString(), {
+          waitUntil: 'networkidle2',
+          timeout: 35000,
+        });
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+
+        const html = await page.content();
+        const extracted = extractArticleFromHtml(html, parsedUrl.toString());
+        if (extracted && extracted.content.length >= 60) {
+          return res.json(extracted);
+        }
+      }
+
+      if (partialResult) {
+        return res.json(partialResult);
+      }
+
+      throw new Error(
+        directError
+          ? `ဝဘ်ဆိုက်မှ စာသားဆွဲယူ၍ မရနိုင်ပါ (${directError})။ ကျေးဇူးပြု၍ မူရင်းသတင်းစာသားကို ကူးယူပြီး "ကူးထည့်စာသား (Copied Text)" Tab တွင် ထည့်သွင်းအသုံးပြုပေးပါ။`
+          : 'ဤဝဘ်စာမျက်နှာမှ သတင်းစာသား ထုတ်ယူ၍ မရနိုင်ပါ။ ကျေးဇူးပြု၍ စာသားကို ကူးယူပြီး "ကူးထည့်စာသား (Copied Text)" Tab တွင် ထည့်သွင်းပေးပါ။'
+      );
     } catch (error: any) {
       console.error('Error in /api/scrape-url:', error);
-      res.status(500).json({ error: `Scraping failed: ${error.message}` });
+      res.status(500).json({ error: error.message || 'Scraping failed' });
     } finally {
       if (browser) {
         try {
@@ -398,6 +768,7 @@ async function startServer() {
 
   app.post('/api/diagnose-api-status', async (req, res) => {
     try {
+      const openAIDiag = await diagnoseOpenAITranslate();
       const customKey = req.headers['x-custom-gemini-key'];
       const apiKey = (typeof customKey === 'string' && customKey.trim()) 
         ? customKey.trim() 
@@ -409,6 +780,8 @@ async function startServer() {
           reason: 'Gemini API Key ရှာမတွေ့ပါ။', 
           advice: 'Settings တွင် သင့်၏ ကိုယ်ပိုင် Google AI Studio API Key ကို ဦးစွာ ထည့်သွင်းသိမ်းဆည်းပေးပါ သို့မဟုတ် GEMINI_API_KEY စနစ်ကီးကို သတ်မှတ်ပေးပါ။',
           models: getPoolHealthSnapshot(),
+          translationEngine: getOpenAITranslateHealthSnapshot(),
+          openAITranslateMessage: openAIDiag.message,
         });
       }
       
@@ -435,9 +808,11 @@ async function startServer() {
       if (testResponse.text) {
         return res.json({ 
           status: 'success', 
-          message: `Gemini API is operational (${modelInfo.modelLabel}${modelInfo.switched ? ' via Auto-Failover' : ''}).`,
+          message: `Gemini API is operational (${modelInfo.modelLabel}${modelInfo.switched ? ' via Auto-Failover' : ''}).\n${openAIDiag.message}`,
           modelInfo,
           models: getPoolHealthSnapshot(),
+          translationEngine: getOpenAITranslateHealthSnapshot(),
+          openAITranslateMessage: openAIDiag.message,
         });
       } else {
         throw new Error('Empty response from model.');
@@ -458,19 +833,31 @@ async function startServer() {
         advice, 
         errorMessage: error.message,
         models: getPoolHealthSnapshot(),
+        translationEngine: getOpenAITranslateHealthSnapshot(),
       });
     }
   });
 
-  // Vite middleware for development
-  if (process.env.NODE_ENV !== "production") {
+  // Vite middleware for development; static dist serving for production / bundled server
+  const isBundledServer = typeof __filename === 'string' && __filename.endsWith('.cjs');
+  const isProduction =
+    process.env.NODE_ENV === 'production' ||
+    isBundledServer;
+
+  if (!isProduction) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false },
       appType: "spa",
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
+    const cwdDistPath = path.resolve(process.cwd(), 'dist');
+    const localDistPath = typeof __dirname === 'string' ? __dirname : cwdDistPath;
+    const distPath = fs.existsSync(path.join(cwdDistPath, 'index.html'))
+      ? cwdDistPath
+      : localDistPath;
+
     app.use(express.static(distPath));
     app.get('*all', (req, res) => {
       console.log(`Catch-all route hit for path: ${req.path}`);
@@ -479,7 +866,7 @@ async function startServer() {
   }
 
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+    console.log(`Server running on http://0.0.0.0:${PORT}`);
   });
 }
 

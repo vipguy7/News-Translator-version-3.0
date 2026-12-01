@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { UserProfile } from '../services/firebaseService';
+import { GlossaryRole } from '../types';
 
 interface TopNavBarProps {
   userEmail: string;
   userProfile: UserProfile | null;
-  isSelectedEditor: boolean;
   activeView: 'newsroom' | 'glossary';
   onChangeView: (view: 'newsroom' | 'glossary') => void;
   onOpenSettings: () => void;
@@ -17,7 +17,6 @@ interface TopNavBarProps {
 const TopNavBar: React.FC<TopNavBarProps> = ({
   userEmail,
   userProfile,
-  isSelectedEditor,
   activeView,
   onChangeView,
   onOpenSettings,
@@ -28,64 +27,60 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <header className="bg-white border-b border-stone-200">
+    <header className="bg-[#fdfcfb] border-b border-[#1a1a1a]/12">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
         <button
           type="button"
           onClick={() => onChangeView('newsroom')}
-          className="text-lg sm:text-xl font-bold tracking-tight text-stone-900 font-serif whitespace-nowrap shrink-0 cursor-pointer"
+          className="text-xl sm:text-2xl font-bold tracking-tight text-[#1a1a1a] font-serif whitespace-nowrap shrink-0 cursor-pointer"
         >
           MZM News Writer
         </button>
 
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-6 text-sm font-medium text-stone-600 font-sans"
+          className="hidden md:flex items-center gap-6 text-sm font-medium text-[#1a1a1a]/70 font-sans"
         >
-          {isSelectedEditor && (
-            <>
-              <button
-                type="button"
-                onClick={() => onChangeView('newsroom')}
-                className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2 ${
-                  activeView === 'newsroom'
-                    ? 'text-blue-700 font-semibold underline underline-offset-4'
-                    : 'hover:text-stone-900'
-                }`}
-              >
-                သတင်းရေးသားခန်း
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeView('glossary')}
-                className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2 ${
-                  activeView === 'glossary'
-                    ? 'text-emerald-700 font-semibold underline underline-offset-4'
-                    : 'hover:text-stone-900'
-                }`}
-              >
-                ဝေါဟာရ Google Sheet
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            onClick={() => onChangeView('newsroom')}
+            className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2 ${
+              activeView === 'newsroom'
+                ? 'text-[#b41e1e] font-semibold underline underline-offset-4'
+                : 'hover:text-[#1a1a1a]'
+            }`}
+          >
+            သတင်းရေးသားခန်း
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeView('glossary')}
+            className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2 ${
+              activeView === 'glossary'
+                ? 'text-[#b41e1e] font-semibold underline underline-offset-4'
+                : 'hover:text-[#1a1a1a]'
+            }`}
+          >
+            ဝေါဟာရ စာကြည့်တိုက် (Glossary)
+          </button>
           <button
             type="button"
             onClick={onOpenHelp}
-            className="hover:text-stone-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2"
+            className="hover:text-[#1a1a1a] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2"
           >
             အသုံးပြုနည်း
           </button>
           <button
             type="button"
             onClick={onOpenPolicy}
-            className="hover:text-stone-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2"
+            className="hover:text-[#1a1a1a] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2"
           >
             AI မူဝါဒ
           </button>
           <button
             type="button"
             onClick={onOpenSettings}
-            className="hover:text-stone-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2"
+            className="hover:text-[#1a1a1a] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2"
           >
             Settings
           </button>
@@ -95,7 +90,7 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
           <button
             type="button"
             onClick={onSignOut}
-            className="hidden md:inline-flex items-center justify-center min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer font-sans"
+            className="hidden md:inline-flex items-center justify-center min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-[#1a1a1a] hover:bg-[#b41e1e] rounded-[2px] transition-colors whitespace-nowrap shrink-0 cursor-pointer font-sans"
           >
             ထွက်မည်
           </button>
@@ -123,34 +118,30 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
             </p>
           </div>
 
-          {isSelectedEditor && (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onChangeView('newsroom');
-                }}
-                className={`w-full min-h-[44px] text-left px-3 py-2.5 rounded-lg text-sm font-medium font-sans cursor-pointer ${
-                  activeView === 'newsroom' ? 'bg-blue-50 text-blue-800 font-semibold' : 'text-stone-700 hover:bg-stone-100'
-                }`}
-              >
-                သတင်းရေးသားခန်း
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onChangeView('glossary');
-                }}
-                className={`w-full min-h-[44px] text-left px-3 py-2.5 rounded-lg text-sm font-medium font-sans cursor-pointer ${
-                  activeView === 'glossary' ? 'bg-emerald-50 text-emerald-800 font-semibold' : 'text-stone-700 hover:bg-stone-100'
-                }`}
-              >
-                ဝေါဟာရ Google Sheet (Managing Editor)
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              onChangeView('newsroom');
+            }}
+            className={`w-full min-h-[44px] text-left px-3 py-2.5 rounded-lg text-sm font-medium font-sans cursor-pointer ${
+              activeView === 'newsroom' ? 'bg-blue-50 text-blue-800 font-semibold' : 'text-stone-700 hover:bg-stone-100'
+            }`}
+          >
+            သတင်းရေးသားခန်း
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              onChangeView('glossary');
+            }}
+            className={`w-full min-h-[44px] text-left px-3 py-2.5 rounded-lg text-sm font-medium font-sans cursor-pointer ${
+              activeView === 'glossary' ? 'bg-emerald-50 text-emerald-800 font-semibold' : 'text-stone-700 hover:bg-stone-100'
+            }`}
+          >
+            ဝေါဟာရ စာကြည့်တိုက် (Glossary)
+          </button>
 
           <button
             type="button"
@@ -197,10 +188,10 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
         </div>
       )}
 
-      <div className="hidden md:block bg-[#FAF9F6] border-t border-stone-200/70">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between text-xs text-stone-600 font-sans">
+      <div className="hidden md:block bg-[#f7f5f0] border-t border-[#1a1a1a]/10">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between text-xs text-[#1a1a1a]/70 font-sans">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="truncate font-medium text-stone-800">{userEmail}</span>
+            <span className="truncate font-medium text-[#1a1a1a]">{userEmail}</span>
             <span aria-hidden="true">·</span>
             <span className="tabular-nums">
               {userProfile?.customApiKey
@@ -208,7 +199,7 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
                 : `နေ့စဉ် အခမဲ့အကြိမ်ရေ လက်ကျန်: ${userProfile?.credits ?? 0} / 30`}
             </span>
           </div>
-          <span className="text-stone-500 whitespace-nowrap shrink-0">
+          <span className="font-mono text-[11px] uppercase tracking-wider text-[#1a1a1a]/50 whitespace-nowrap shrink-0">
             Mizzima In-House Style Engine
           </span>
         </div>

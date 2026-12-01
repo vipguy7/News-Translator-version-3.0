@@ -10,11 +10,14 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import {
+  GenerationMetadata,
   GroundingChunk,
   ModelFailoverInfo,
   NewsBulletinsGeneratorResult,
   NewsTitleGeneratorResult,
+  OutputLanguageMode,
   SEOData,
+  TranslationFailoverInfo,
 } from '../types';
 import { UI_STRINGS_MY } from '../constants';
 import ScriptDisplay from './ScriptDisplay';
@@ -24,6 +27,7 @@ import CopyButton from './CopyButton';
 import { IosSpinner, IosBroadcastIndicator } from './IosSpinner';
 
 interface OutputSectionProps {
+  outputLanguage?: OutputLanguageMode;
   isLoading: boolean;
   isGeneratingTitles: boolean;
   isGeneratingBulletins: boolean;
@@ -38,6 +42,8 @@ interface OutputSectionProps {
   category: string | null;
   wasServedFromCache: boolean;
   modelInfo?: ModelFailoverInfo | null;
+  translationEngineInfo?: TranslationFailoverInfo | null;
+  generationMetadata?: GenerationMetadata | null;
   proofreadScriptContent: string | null;
   extractedKeywords: string[] | null;
   onDownloadFile: (content: string | null, baseFileName: string, ext: 'txt') => void;
@@ -51,6 +57,7 @@ interface OutputSectionProps {
 }
 
 const OutputSection: React.FC<OutputSectionProps> = ({
+  outputLanguage = OutputLanguageMode.BURMESE,
   isLoading,
   isGeneratingTitles,
   isGeneratingBulletins,
@@ -65,6 +72,8 @@ const OutputSection: React.FC<OutputSectionProps> = ({
   category,
   wasServedFromCache,
   modelInfo,
+  translationEngineInfo,
+  generationMetadata,
   proofreadScriptContent,
   extractedKeywords,
   onDownloadFile,
@@ -77,6 +86,7 @@ const OutputSection: React.FC<OutputSectionProps> = ({
   onNotify,
 }) => {
   const [showTips, setShowTips] = useState(false);
+  const isEnglishOutput = outputLanguage === OutputLanguageMode.ENGLISH;
 
   const buildAllTitlesText = (): string => {
     if (!titlesResult) return '';
@@ -120,40 +130,68 @@ const OutputSection: React.FC<OutputSectionProps> = ({
       {!isLoading && (
         <>
           {intermediateTranslation && (
-            <div className="p-5 sm:p-6 bg-white border border-stone-200 rounded-2xl shadow-xs space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-200">
-                <h2 className="font-serif text-lg font-bold text-stone-900">
-                  {UI_STRINGS_MY.INTERMEDIATE_TRANSLATION_HEADING}
-                </h2>
+            <div className="p-5 sm:p-6 bg-white border border-[#1a1a1a]/12 rounded-[4px] space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#1a1a1a]/12">
+                <div className="space-y-0.5 min-w-0">
+                  <h2 className="font-serif text-xl font-bold text-[#1a1a1a]">
+                    {isEnglishOutput
+                      ? UI_STRINGS_MY.INTERMEDIATE_ENGLISH_TRANSLATION_HEADING
+                      : UI_STRINGS_MY.INTERMEDIATE_TRANSLATION_HEADING}
+                  </h2>
+                  {translationEngineInfo?.engineLabel && (
+                    <p className="text-xs text-[#1a1a1a]/65 font-sans">
+                      Engine: <span className="font-semibold text-[#1a1a1a]">{translationEngineInfo.engineLabel}</span>
+                      {translationEngineInfo.switched && (
+                        <>
+                          <span aria-hidden="true" className="mx-1.5 text-stone-300">
+                            ·
+                          </span>
+                          <span className="text-amber-700 font-medium">Auto-Failover</span>
+                        </>
+                      )}
+                    </p>
+                  )}
+                </div>
                 <CopyButton
                   textToCopy={intermediateTranslation}
                   label="ဘာသာပြန် ကူးယူရန်"
                   copiedLabel="ဘာသာပြန် ကူးယူပြီး"
-                  toastMessage="Type-1 တိုက်ရိုက်ဘာသာပြန်စာသားကို Clipboard သို့ ကူးယူပြီးပါပြီ။"
+                  toastMessage={
+                    isEnglishOutput
+                      ? 'မြန်မာမှ အင်္ဂလိပ် တိုက်ရိုက်ဘာသာပြန် အကိုးအကားကို Clipboard သို့ ကူးယူပြီးပါပြီ။'
+                      : 'Type-1 တိုက်ရိုက်ဘာသာပြန်စာသားကို Clipboard သို့ ကူးယူပြီးပါပြီ။'
+                  }
                   onNotify={onNotify}
                   variant="subtle"
                 />
               </div>
-              <div className="myanmar-prose text-[15px] text-stone-800 whitespace-pre-wrap max-w-prose">
+              <div
+                className={`${
+                  isEnglishOutput ? 'font-sans leading-relaxed' : 'myanmar-prose'
+                } text-[15px] text-[#1a1a1a]/90 whitespace-pre-wrap max-w-prose`}
+              >
                 {intermediateTranslation}
               </div>
             </div>
           )}
 
           {/* Main Script / News Post Body Display */}
-          <div className="bg-white rounded-2xl border border-stone-200 p-5 sm:p-8 shadow-xs">
+          <div className="bg-white rounded-[4px] border border-[#1a1a1a]/12 p-5 sm:p-8">
             {generatedScript ? (
               <ScriptDisplay
+                outputLanguage={outputLanguage}
                 script={generatedScript}
                 sources={groundingSources || undefined}
                 seoData={seoData}
                 category={category}
                 wasServedFromCache={wasServedFromCache}
                 modelInfo={modelInfo}
+                translationEngineInfo={translationEngineInfo}
+                generationMetadata={generationMetadata}
                 onNotify={onNotify}
               />
             ) : (
-              <div className="py-12 text-center text-stone-500 font-sans text-sm leading-relaxed max-w-md mx-auto">
+              <div className="py-12 text-center text-[#1a1a1a]/55 font-sans text-sm leading-relaxed max-w-md mx-auto">
                 {UI_STRINGS_MY.NO_SCRIPT_YET}
               </div>
             )}
@@ -161,11 +199,11 @@ const OutputSection: React.FC<OutputSectionProps> = ({
 
           {/* SEO News Title Generator Output */}
           {(titlesResult || isGeneratingTitles) && (
-            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-xs space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-200 pb-4">
+            <div className="bg-white border border-[#1a1a1a]/12 rounded-[4px] p-5 sm:p-8 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#1a1a1a]/12 pb-4">
                 <div className="space-y-0.5">
-                  <h2 className="font-serif text-lg font-bold text-stone-900 flex items-center gap-2">
-                    <Heading className="w-5 h-5 text-blue-700 shrink-0" />
+                  <h2 className="font-serif text-xl font-bold text-[#1a1a1a] flex items-center gap-2">
+                    <Heading className="w-5 h-5 text-[#b41e1e] shrink-0" />
                     <span>SEO News Title Generator (Mizzima Headlines)</span>
                   </h2>
                   {titlesResult?.primaryKeyword && (
@@ -245,11 +283,11 @@ const OutputSection: React.FC<OutputSectionProps> = ({
 
           {/* SEO News Bulletins Generator Output */}
           {(bulletinsResult || isGeneratingBulletins) && (
-            <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-xs space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-200 pb-4">
+            <div className="bg-white border border-[#1a1a1a]/12 rounded-[4px] p-5 sm:p-8 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#1a1a1a]/12 pb-4">
                 <div className="space-y-0.5">
-                  <h2 className="font-serif text-lg font-bold text-stone-900 flex items-center gap-2">
-                    <ListChecks className="w-5 h-5 text-emerald-700 shrink-0" />
+                  <h2 className="font-serif text-xl font-bold text-[#1a1a1a] flex items-center gap-2">
+                    <ListChecks className="w-5 h-5 text-[#b41e1e] shrink-0" />
                     <span>SEO News Bulletins Generator</span>
                   </h2>
                   {bulletinsResult?.hashtags && bulletinsResult.hashtags.length > 0 && (
@@ -345,10 +383,16 @@ const OutputSection: React.FC<OutputSectionProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <button
                   type="button"
-                  onClick={() => onDownloadFile(generatedScript, 'myanmar_news_script', 'txt')}
-                  className="ios-pressable min-h-[48px] bg-white hover:bg-stone-50 text-stone-800 font-semibold py-3 px-4 rounded-xl border border-stone-300 shadow-xs transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
+                  onClick={() =>
+                    onDownloadFile(
+                      generatedScript,
+                      isEnglishOutput ? 'english_news_script' : 'myanmar_news_script',
+                      'txt'
+                    )
+                  }
+                  className="ios-pressable min-h-[48px] bg-white hover:bg-[#f7f5f0] text-[#1a1a1a] font-semibold py-3 px-4 rounded-[2px] border border-[#1a1a1a]/15 transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
                 >
-                  <Download className="w-4 h-4 text-stone-600 shrink-0" />
+                  <Download className="w-4 h-4 text-[#1a1a1a]/70 shrink-0" />
                   <span>Text ဖိုင် (.txt) သိမ်းရန်</span>
                 </button>
 
@@ -356,12 +400,12 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                   type="button"
                   onClick={onGenerateTitlesFromScript}
                   disabled={isGeneratingTitles || isLoading}
-                  className="ios-pressable min-h-[48px] bg-white hover:bg-stone-50 disabled:opacity-50 text-stone-800 font-semibold py-3 px-4 rounded-xl border border-stone-300 shadow-xs transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
+                  className="ios-pressable min-h-[48px] bg-white hover:bg-[#f7f5f0] disabled:opacity-50 text-[#1a1a1a] font-semibold py-3 px-4 rounded-[2px] border border-[#1a1a1a]/15 transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
                 >
                   {isGeneratingTitles ? (
-                    <IosSpinner size={16} className="text-blue-700" label="Generating titles" />
+                    <IosSpinner size={16} className="text-[#b41e1e]" label="Generating titles" />
                   ) : (
-                    <Heading className="w-4 h-4 text-blue-700 shrink-0" />
+                    <Heading className="w-4 h-4 text-[#b41e1e] shrink-0" />
                   )}
                   <span>{isGeneratingTitles ? 'ထုတ်နေသည်...' : 'SEO ခေါင်းစဉ်များ ထုတ်ရန်'}</span>
                 </button>
@@ -370,7 +414,7 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                   type="button"
                   onClick={onGenerateBulletinsFromScript}
                   disabled={isGeneratingBulletins || isLoading}
-                  className="ios-pressable min-h-[48px] bg-white hover:bg-stone-50 disabled:opacity-50 text-stone-800 font-semibold py-3 px-4 rounded-xl border border-stone-300 shadow-xs transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
+                  className="ios-pressable min-h-[48px] bg-white hover:bg-[#f7f5f0] disabled:opacity-50 text-[#1a1a1a] font-semibold py-3 px-4 rounded-[2px] border border-[#1a1a1a]/15 transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
                 >
                   {isGeneratingBulletins ? (
                     <IosSpinner size={16} className="text-emerald-700" label="Generating bulletins" />
@@ -384,7 +428,7 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                   type="button"
                   onClick={onProofreadScript}
                   disabled={isProofreading || isLoading}
-                  className="ios-pressable min-h-[48px] bg-blue-600 hover:bg-blue-700 disabled:bg-stone-200 disabled:text-stone-400 text-white font-semibold py-3 px-4 rounded-xl shadow-xs transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
+                  className="ios-pressable min-h-[48px] bg-[#1a1a1a] hover:bg-[#b41e1e] disabled:bg-stone-200 disabled:text-stone-400 text-white font-semibold py-3 px-4 rounded-[2px] transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
                 >
                   {isProofreading ? (
                     <IosSpinner size={16} className="text-white" label="Proofreading" />
@@ -392,7 +436,11 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                     <CheckCheck className="w-4 h-4 shrink-0" />
                   )}
                   <span>
-                    {isProofreading ? 'စစ်ဆေးနေသည်...' : UI_STRINGS_MY.PROOFREAD_BUTTON_TEXT}
+                    {isProofreading
+                      ? 'စစ်ဆေးနေသည်...'
+                      : isEnglishOutput
+                        ? UI_STRINGS_MY.ENGLISH_COPYEDIT_BUTTON_TEXT
+                        : UI_STRINGS_MY.PROOFREAD_BUTTON_TEXT}
                   </span>
                 </button>
               </div>
@@ -517,7 +565,13 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                 <button
                   type="button"
                   onClick={() =>
-                    onDownloadFile(proofreadScriptContent, 'proofread_myanmar_news_script', 'txt')
+                    onDownloadFile(
+                      proofreadScriptContent,
+                      isEnglishOutput
+                        ? 'copyedited_english_news_script'
+                        : 'proofread_myanmar_news_script',
+                      'txt'
+                    )
                   }
                   className="ios-pressable min-h-[48px] bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-3 px-8 rounded-xl shadow-xs font-sans text-sm cursor-pointer transition-colors inline-flex items-center gap-2"
                 >

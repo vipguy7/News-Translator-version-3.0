@@ -2,6 +2,8 @@ import { useState, useCallback, useEffect } from 'react';
 import {
   InputMode,
   ContentStyleType,
+  OutputLanguageMode,
+  EnglishTranslationStyle,
   OutputLengthMode,
   ScriptType,
   GroundingChunk,
@@ -12,6 +14,10 @@ import {
   PreferredModelOption,
   ModelFailoverInfo,
   ModelHealthSnapshot,
+  GenerationMetadata,
+  TranslationEngineOption,
+  TranslationEngineHealth,
+  TranslationFailoverInfo,
 } from '../types';
 import { UI_STRINGS_MY } from '../constants';
 import {
@@ -24,7 +30,8 @@ import {
   generateSEOMetadata,
   categorizeNews,
   setPreferredGeminiModel,
-  fetchModelHealthPool,
+  setPreferredTranslationEngine,
+  fetchEngineAndModelHealth,
 } from '../services/geminiService';
 import { clearAppCache } from '../services/cacheService';
 import { UserProfile } from '../services/firebaseService';
@@ -32,16 +39,36 @@ import { UserProfile } from '../services/firebaseService';
 interface UseNewsGenerationParams {
   executeWithCreditCheck: <T>(actionFn: () => Promise<T>) => Promise<T>;
   userProfile: UserProfile | null;
+  username?: string;
   notify: (message: string, type?: 'success' | 'error' | 'info') => void;
   customGlossary?: BurmeseGlossaryEntry[];
 }
 
+const formatExportDateTime = (date: Date): string => {
+  return new Intl.DateTimeFormat('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  }).format(date);
+};
+
 export function useNewsGeneration({
   executeWithCreditCheck,
   userProfile,
+  username,
   notify,
   customGlossary,
 }: UseNewsGenerationParams) {
+  const [outputLanguage, setOutputLanguage] = useState<OutputLanguageMode>(
+    OutputLanguageMode.BURMESE
+  );
+  const [englishStyle, setEnglishStyle] = useState<EnglishTranslationStyle>(
+    EnglishTranslationStyle.JOURNALIST_STYLE
+  );
   const [selectedInputMode, setSelectedInputMode] = useState<InputMode>(InputMode.URL);
   const [selectedContentType, setSelectedContentType] = useState<ScriptType>(ScriptType.NEWS_POST);
   const [selectedContentStyle, setSelectedContentStyle] = useState<ContentStyleType>(
@@ -51,6 +78,8 @@ export function useNewsGeneration({
     OutputLengthMode.LONG_FORM
   );
   const [preferredModel, setPreferredModel] = useState<PreferredModelOption>('auto');
+  const [preferredTranslationEngine, setPreferredTranslationEngineState] =
+    useState<TranslationEngineOption>('auto');
 
   const [urlInput, setUrlInput] = useState<string>('');
   const [copiedTextInput, setCopiedTextInput] = useState<string>('');
@@ -66,7 +95,12 @@ export function useNewsGeneration({
   const [category, setCategory] = useState<string | null>(null);
   const [useSEO, setUseSEO] = useState<boolean>(true);
   const [lastModelInfo, setLastModelInfo] = useState<ModelFailoverInfo | null>(null);
+  const [lastTranslationEngineInfo, setLastTranslationEngineInfo] =
+    useState<TranslationFailoverInfo | null>(null);
+  const [generationMetadata, setGenerationMetadata] = useState<GenerationMetadata | null>(null);
   const [modelPoolHealth, setModelPoolHealth] = useState<ModelHealthSnapshot[]>([]);
+  const [translationEngineHealth, setTranslationEngineHealth] =
+    useState<TranslationEngineHealth | null>(null);
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isGeneratingTitles, setIsGeneratingTitles] = useState<boolean>(false);
@@ -79,9 +113,12 @@ export function useNewsGeneration({
   const [isDiagnosing, setIsDiagnosing] = useState<boolean>(false);
 
   const refreshModelPoolHealth = useCallback(async () => {
-    const models = await fetchModelHealthPool();
+    const { models, translationEngine } = await fetchEngineAndModelHealth();
     if (models.length > 0) {
       setModelPoolHealth(models);
+    }
+    if (translationEngine) {
+      setTranslationEngineHealth(translationEngine);
     }
   }, []);
 
@@ -93,6 +130,14 @@ export function useNewsGeneration({
     setPreferredModel(model);
     setPreferredGeminiModel(model);
   }, []);
+
+  const handlePreferredTranslationEngineChange = useCallback(
+    (engine: TranslationEngineOption) => {
+      setPreferredTranslationEngineState(engine);
+      setPreferredTranslationEngine(engine);
+    },
+    []
+  );
 
   const announceFailoverIfSwitched = useCallback(
     (modelInfo?: ModelFailoverInfo) => {
@@ -125,9 +170,27 @@ export function useNewsGeneration({
     setBulletinsResult(null);
     setCategory(null);
     setLastModelInfo(null);
+    setLastTranslationEngineInfo(null);
+    setGenerationMetadata(null);
     if (!keepError) setError(null);
     setWasServedFromCache(false);
   }, []);
+
+  const handleOutputLanguageChange = useCallback(
+    (lang: OutputLanguageMode) => {
+      setOutputLanguage(lang);
+      if (generatedScript) resetOutputs();
+    },
+    [generatedScript, resetOutputs]
+  );
+
+  const handleEnglishStyleChange = useCallback(
+    (style: EnglishTranslationStyle) => {
+      setEnglishStyle(style);
+      if (generatedScript) resetOutputs();
+    },
+    [generatedScript, resetOutputs]
+  );
 
   const handleInputModeChange = useCallback(
     (mode: InputMode) => {
@@ -223,35 +286,54 @@ export function useNewsGeneration({
           contentType: selectedContentType,
           contentStyle: selectedContentStyle,
           outputLength: selectedOutputLength,
+          outputLanguage,
+          englishStyle,
           customGlossary,
         })
       );
 
       if (response?.script) {
+        const resolvedUsername =
+          username?.trim() || userProfile?.email?.trim() || 'Unknown User';
+        const resolvedSourceLink =
+          selectedInputMode === InputMode.URL && urlInput.trim() ? urlInput.trim() : null;
+
         setGeneratedScript(response.script);
         setIntermediateTranslation(response.intermediateTranslation || null);
         setGroundingSources(response.sources || null);
         setWasServedFromCache(!!response.fromCache);
+        setLastTranslationEngineInfo(response.translationEngineInfo || null);
+        setGenerationMetadata({
+          generatedAt: formatExportDateTime(new Date()),
+          sourceLink: resolvedSourceLink,
+          username: resolvedUsername,
+        });
         setError(null);
         announceFailoverIfSwitched(response.modelInfo);
+        if (response.translationEngineInfo?.switched && !response.modelInfo?.switched) {
+          notify(
+            `OpenAI Free Service ယာယီအသုံးမပြုနိုင်သဖြင့် ${response.translationEngineInfo.engineLabel} သို့ အလိုအလျောက် ပြောင်းလဲဘာသာပြန်ပေးပြီးပါပြီ။`,
+            'info'
+          );
+        }
 
         const cleanBodyForTools = response.script.split(/\n\n---\n/)[0];
 
         const sideTasks: Promise<void>[] = [
-          categorizeNews(cleanBodyForTools)
+          categorizeNews(cleanBodyForTools, outputLanguage)
             .then((cat) => setCategory(cat))
             .catch((catErr) => console.error('Categorization failed:', catErr)),
         ];
 
         if (useSEO) {
           sideTasks.push(
-            generateSEOMetadata(cleanBodyForTools)
+            generateSEOMetadata(cleanBodyForTools, outputLanguage)
               .then((seo) => setSeoData(seo || null))
               .catch((seoErr) => console.error('SEO generation failed:', seoErr)),
-            generateNewsTitles(cleanBodyForTools, customGlossary)
+            generateNewsTitles(cleanBodyForTools, customGlossary, outputLanguage)
               .then((res) => setTitlesResult(res))
               .catch((err) => console.error('Title generator failed:', err)),
-            generateNewsBulletins(cleanBodyForTools, customGlossary)
+            generateNewsBulletins(cleanBodyForTools, customGlossary, outputLanguage)
               .then((res) => setBulletinsResult(res))
               .catch((err) => console.error('Bulletins generator failed:', err))
           );
@@ -282,8 +364,12 @@ export function useNewsGeneration({
     selectedContentType,
     selectedContentStyle,
     selectedOutputLength,
+    outputLanguage,
+    englishStyle,
     useSEO,
     customGlossary,
+    username,
+    userProfile,
     announceFailoverIfSwitched,
     refreshModelPoolHealth,
   ]);
@@ -306,7 +392,7 @@ export function useNewsGeneration({
             sourceValue,
             preferGeneratedScript ? generatedScript : null
           );
-          return await generateNewsTitles(content, customGlossary);
+          return await generateNewsTitles(content, customGlossary, outputLanguage);
         });
         setTitlesResult(res);
         announceFailoverIfSwitched(res.modelInfo);
@@ -330,6 +416,7 @@ export function useNewsGeneration({
       copiedTextInput,
       executeWithCreditCheck,
       customGlossary,
+      outputLanguage,
       notify,
       announceFailoverIfSwitched,
       refreshModelPoolHealth,
@@ -354,7 +441,7 @@ export function useNewsGeneration({
             sourceValue,
             preferGeneratedScript ? generatedScript : null
           );
-          return await generateNewsBulletins(content, customGlossary);
+          return await generateNewsBulletins(content, customGlossary, outputLanguage);
         });
         setBulletinsResult(res);
         announceFailoverIfSwitched(res.modelInfo);
@@ -378,6 +465,7 @@ export function useNewsGeneration({
       copiedTextInput,
       executeWithCreditCheck,
       customGlossary,
+      outputLanguage,
       notify,
       announceFailoverIfSwitched,
       refreshModelPoolHealth,
@@ -393,10 +481,15 @@ export function useNewsGeneration({
 
     try {
       const editedScript = await executeWithCreditCheck(() =>
-        proofreadScript(generatedScript, customGlossary)
+        proofreadScript(generatedScript, customGlossary, outputLanguage)
       );
       setProofreadScriptContent(editedScript);
-      notify('မဇ္ဈိမစံနှုန်းဖြင့် စာလုံးပေါင်းနှင့် ဝေါဟာရ စစ်ဆေးပြီးပါပြီ။', 'success');
+      notify(
+        outputLanguage === OutputLanguageMode.ENGLISH
+          ? 'English Copy-Edit နှင့် Mizzima စံနှုန်း စစ်ဆေးပြီးပါပြီ။'
+          : 'မဇ္ဈိမစံနှုန်းဖြင့် စာလုံးပေါင်းနှင့် ဝေါဟာရ စစ်ဆေးပြီးပါပြီ။',
+        'success'
+      );
       refreshModelPoolHealth();
     } catch (e: any) {
       console.error('Proofreading error:', e);
@@ -413,6 +506,7 @@ export function useNewsGeneration({
     executeWithCreditCheck,
     notify,
     customGlossary,
+    outputLanguage,
     refreshModelPoolHealth,
   ]);
 
@@ -424,7 +518,9 @@ export function useNewsGeneration({
 
     try {
       const mainScriptContent = generatedScript.split(/\n\n---\n/)[0];
-      const keywords = await executeWithCreditCheck(() => extractKeywords(mainScriptContent));
+      const keywords = await executeWithCreditCheck(() =>
+        extractKeywords(mainScriptContent, outputLanguage)
+      );
       setExtractedKeywords(keywords);
       refreshModelPoolHealth();
     } catch (e: any) {
@@ -440,6 +536,7 @@ export function useNewsGeneration({
     isProofreading,
     isExtractingKeywords,
     executeWithCreditCheck,
+    outputLanguage,
     refreshModelPoolHealth,
   ]);
 
@@ -467,21 +564,26 @@ export function useNewsGeneration({
       if (Array.isArray(result?.models)) {
         setModelPoolHealth(result.models);
       }
+      if (result?.translationEngine) {
+        setTranslationEngineHealth(result.translationEngine);
+      }
       if (response.ok && result?.status === 'success') {
         const modelLine = result?.modelInfo
           ? `Active Model: ${result.modelInfo.modelLabel} (${result.modelInfo.modelUsed})${
               result.modelInfo.switched ? ' [Auto-Failover]' : ''
             }`
           : '';
+        const translateLine = result?.openAITranslateMessage ? `\n${result.openAITranslateMessage}` : '';
         setDiagnosticStatus(
-          `Gemini API နှင့် MZM Burmese Failover Pool ချိတ်ဆက်မှု ကောင်းမွန်နေပါသည်။\n${modelLine}`.trim()
+          `Gemini API နှင့် MZM Burmese Failover Pool ချိတ်ဆက်မှု ကောင်းမွန်နေပါသည်။\n${modelLine}${translateLine}`.trim()
         );
-        setTimeout(() => setDiagnosticStatus(null), 7000);
+        setTimeout(() => setDiagnosticStatus(null), 9000);
       } else {
+        const translateLine = result?.openAITranslateMessage ? `\n\n${result.openAITranslateMessage}` : '';
         setDiagnosticStatus(
           `စစ်ဆေးတွေ့ရှိချက်: ${result.reason || 'မသိရှိရသော အခြေအနေ'}\n\nအကြံပြုချက်: ${
             result.advice || 'Settings တွင် ကိုယ်ပိုင် API Key ကို ပြန်လည်စစ်ဆေးပါ။'
-          }`
+          }${translateLine}`
         );
       }
     } catch (e: any) {
@@ -503,35 +605,66 @@ export function useNewsGeneration({
   }, [isLoading, isGeneratingTitles, isGeneratingBulletins, isSourceEmpty]);
 
   const getButtonText = useCallback(() => {
+    if (outputLanguage === OutputLanguageMode.ENGLISH) {
+      return isLoading
+        ? UI_STRINGS_MY.GENERATING_ENGLISH_BUTTON
+        : UI_STRINGS_MY.GENERATE_ENGLISH_BUTTON;
+    }
     if (isLoading) {
       return UI_STRINGS_MY.GENERATING_SCRIPT_BUTTON;
     }
     return UI_STRINGS_MY.GENERATE_SCRIPT_BUTTON;
-  }, [isLoading]);
+  }, [isLoading, outputLanguage]);
 
-  const downloadFile = useCallback((content: string | null, baseFileName: string, extension: 'txt') => {
-    if (!content) return;
-    const cleanContent = content
-      .replace(/^#+\s+/gm, '')
-      .replace(/\*\*/g, '')
-      .replace(/\*/g, '')
-      .trim();
+  const downloadFile = useCallback(
+    (content: string | null, baseFileName: string, extension: 'txt') => {
+      if (!content) return;
+      const cleanContent = content
+        .replace(/^#+\s+/gm, '')
+        .replace(/\*\*/g, '')
+        .replace(/\*/g, '')
+        .trim();
 
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([cleanContent], { type: 'text/plain;charset=utf-8' }));
-    link.download = `${baseFileName}_${new Date().toISOString().slice(0, 10)}.${extension}`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(link.href);
-  }, []);
+      const fallbackSource =
+        selectedInputMode === InputMode.URL && urlInput.trim() ? urlInput.trim() : null;
+      const exportMeta: GenerationMetadata = generationMetadata || {
+        generatedAt: formatExportDateTime(new Date()),
+        sourceLink: fallbackSource,
+        username: username?.trim() || userProfile?.email?.trim() || 'Unknown User',
+      };
+
+      const footerLines = [
+        '----------------------------------------',
+        `Date & Time: ${exportMeta.generatedAt}`,
+        `Source Link: ${exportMeta.sourceLink ? exportMeta.sourceLink : 'No input link'}`,
+        `Username: ${exportMeta.username}`,
+        '----------------------------------------',
+      ].join('\n');
+
+      const finalExportContent = `${cleanContent}\n\n${footerLines}\n`;
+
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(
+        new Blob([finalExportContent], { type: 'text/plain;charset=utf-8' })
+      );
+      link.download = `${baseFileName}_${new Date().toISOString().slice(0, 10)}.${extension}`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(link.href);
+    },
+    [generationMetadata, selectedInputMode, urlInput, username, userProfile]
+  );
 
   return {
+    outputLanguage,
+    englishStyle,
     selectedInputMode,
     selectedContentType,
     selectedContentStyle,
     selectedOutputLength,
     preferredModel,
+    preferredTranslationEngine,
     urlInput,
     copiedTextInput,
     generatedScript,
@@ -546,7 +679,10 @@ export function useNewsGeneration({
     useSEO,
     setUseSEO,
     lastModelInfo,
+    lastTranslationEngineInfo,
+    generationMetadata,
     modelPoolHealth,
+    translationEngineHealth,
     isLoading,
     isGeneratingTitles,
     isGeneratingBulletins,
@@ -557,7 +693,10 @@ export function useNewsGeneration({
     diagnosticStatus,
     isDiagnosing,
     resetOutputs,
+    handleOutputLanguageChange,
+    handleEnglishStyleChange,
     handlePreferredModelChange,
+    handlePreferredTranslationEngineChange,
     refreshModelPoolHealth,
     handleInputModeChange,
     handleContentTypeChange,

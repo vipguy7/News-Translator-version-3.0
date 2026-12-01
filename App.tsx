@@ -1,17 +1,15 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { motion } from 'motion/react';
-import { ShieldAlert, MailCheck } from 'lucide-react';
 import { InputMode } from './types';
-import { UI_STRINGS_MY } from './constants';
+import { UI_STRINGS_MY, MIZZIMA_MASTER_GLOSSARY_ENTRIES } from './constants';
 import { useAuthProfile } from './hooks/useAuthProfile';
 import { useNewsGeneration } from './hooks/useNewsGeneration';
-import { useEditorGlossary } from './hooks/useEditorGlossary';
 import TopNavBar from './components/TopNavBar';
 import AuthView from './components/AuthView';
 import DisclaimerMessage from './components/DisclaimerMessage';
 import WorkspaceDeck from './components/WorkspaceDeck';
 import OutputSection from './components/OutputSection';
-import EditorGlossarySheet from './components/EditorGlossarySheet';
+import MizzimaGlossaryViewer from './components/MizzimaGlossaryViewer';
 import SettingsModal from './components/SettingsModal';
 import HelpModal from './components/HelpModal';
 import PolicyModal from './components/PolicyModal';
@@ -41,25 +39,36 @@ const App: React.FC = () => {
 
   const authProfile = useAuthProfile(notify, () => setActiveView('newsroom'));
 
-  const glossary = useEditorGlossary({
-    currentUser: authProfile.currentUser,
-    isSelectedEditor: authProfile.isSelectedEditor,
-    isManagingEditor: authProfile.isManagingEditor,
-    hasGoogleSheetsToken: authProfile.hasGoogleSheetsToken,
-    onRefreshTokenStatus: authProfile.refreshTokenStatus,
-    notify,
-  });
+  const masterGlossaryMapped = useMemo(() => {
+    return MIZZIMA_MASTER_GLOSSARY_ENTRIES.map((item) => ({
+      id: item.id,
+      burmeseTerm: item.burmeseTerm,
+      preferredUsage: item.preferredUsage,
+      avoidUsage: item.avoidUsage,
+      category: item.category,
+      notes: item.notes,
+      updatedAtIso: new Date().toISOString(),
+      updatedByEmail: 'house-style@mizzima.com',
+    }));
+  }, []);
+
+  const resolvedUsername = authProfile.currentUser
+    ? authProfile.currentUser.displayName?.trim()
+      ? authProfile.currentUser.email
+        ? `${authProfile.currentUser.displayName.trim()} (${authProfile.currentUser.email})`
+        : authProfile.currentUser.displayName.trim()
+      : authProfile.currentUser.email || authProfile.userProfile?.email || 'Unknown User'
+    : undefined;
 
   const newsGen = useNewsGeneration({
     executeWithCreditCheck: authProfile.executeWithCreditCheck,
     userProfile: authProfile.userProfile,
+    username: resolvedUsername,
     notify,
-    customGlossary: authProfile.isSelectedEditor ? glossary.sheet.entries : undefined,
+    customGlossary: masterGlossaryMapped,
   });
 
-  const effectiveView: 'newsroom' | 'glossary' = authProfile.isSelectedEditor
-    ? activeView
-    : 'newsroom';
+  const effectiveView: 'newsroom' | 'glossary' = activeView;
 
   const handleOpenTips = useCallback((tab: ModuleTipType) => {
     setTipsActiveTab(tab);
@@ -84,7 +93,7 @@ const App: React.FC = () => {
 
   if (authProfile.authLoading) {
     return (
-      <div className="min-h-screen bg-[#FAF9F6] flex flex-col justify-center items-center px-4">
+      <div className="min-h-screen bg-[#fdfcfb] flex flex-col justify-center items-center px-4">
         <LoadingSpinner mode="auth" />
       </div>
     );
@@ -118,11 +127,10 @@ const App: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-stone-900 flex flex-col">
+    <div className="min-h-screen bg-[#fdfcfb] text-[#1a1a1a] flex flex-col">
       <TopNavBar
         userEmail={authProfile.currentUser.email || ''}
         userProfile={authProfile.userProfile}
-        isSelectedEditor={authProfile.isSelectedEditor}
         activeView={effectiveView}
         onChangeView={setActiveView}
         onOpenSettings={() => setIsSettingsOpen(true)}
@@ -132,38 +140,16 @@ const App: React.FC = () => {
       />
 
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-        <header className="space-y-1 border-b border-stone-200 pb-4">
-          <p className="text-xs font-sans font-semibold uppercase tracking-wider text-blue-700">
+        <header className="space-y-1 border-b border-[#1a1a1a]/15 pb-4">
+          <p className="text-[11px] font-mono font-normal uppercase tracking-[0.16em] text-[#b41e1e]">
             Mizzima Editorial Newsroom Suite
           </p>
-          <h1 className="text-2xl sm:text-3xl font-bold text-stone-950 font-serif tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-bold text-[#1a1a1a] font-serif tracking-tight">
             {UI_STRINGS_MY.APP_TITLE}
           </h1>
         </header>
 
-        {authProfile.needsEditorEmailVerification && (
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <ShieldAlert className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
-              <div className="space-y-0.5 text-xs sm:text-sm font-sans text-amber-950">
-                <p className="font-semibold">
-                  Managing Editor ဝေါဟာရ Google Sheets စာရင်း ဖွင့်လှစ်ရန် အီးမေးလ်အတည်ပြုမှု (Email Verification) လိုအပ်ပါသည်။
-                </p>
-                <p className="text-amber-800">
-                  Google Login ဖြင့် ဝင်ရောက်ပါက တိုက်ရိုက်အသုံးပြုနိုင်ပြီး အီးမေးလ်/စကားဝှက်ဖြင့် ဝင်ရောက်ထားပါက အတည်ပြုလင့်ခ် ပေးပို့၍ အတည်ပြုပါ။
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={authProfile.handleSendVerificationEmail}
-              className="min-h-[40px] px-4 py-2 bg-amber-700 hover:bg-amber-800 text-white rounded-xl text-xs font-sans font-semibold inline-flex items-center gap-2 cursor-pointer shrink-0 self-start sm:self-auto transition-colors"
-            >
-              <MailCheck className="w-4 h-4 shrink-0" />
-              <span>အတည်ပြုလင့်ခ် ပေးပို့မည်</span>
-            </button>
-          </div>
-        )}
+
 
         {effectiveView === 'glossary' ? (
           <motion.div
@@ -171,37 +157,7 @@ const App: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: 'easeOut' }}
           >
-            <EditorGlossarySheet
-              sheet={glossary.sheet}
-              glossaryLoading={glossary.glossaryLoading}
-              isSavingSheet={glossary.isSavingSheet}
-              isManagingEditor={authProfile.isManagingEditor}
-              authorizedEditors={glossary.authorizedEditors}
-              hasGoogleSheetsToken={authProfile.hasGoogleSheetsToken}
-              isConnectingGoogleSheets={authProfile.isConnectingGoogleSheets}
-              driveSheets={glossary.driveSheets}
-              isLoadingDriveSheets={glossary.isLoadingDriveSheets}
-              isSyncingGoogleSheet={glossary.isSyncingGoogleSheet}
-              activeSpreadsheetId={glossary.activeSpreadsheetId}
-              activeSpreadsheetTitle={glossary.activeSpreadsheetTitle}
-              availableSheetTabs={glossary.availableSheetTabs}
-              selectedSheetTab={glossary.selectedSheetTab}
-              onSelectSheetTab={glossary.setSelectedSheetTab}
-              onConnectGoogleSheets={authProfile.connectGoogleSheets}
-              onRefreshDriveSheets={glossary.refreshDriveSheets}
-              onSelectGoogleSheet={glossary.selectGoogleSheet}
-              onCreateNewGoogleSheet={glossary.createNewGoogleSheet}
-              onPullFromGoogleSheet={glossary.pullFromGoogleSheet}
-              onPushToGoogleSheet={glossary.pushToGoogleSheet}
-              onAddEntry={glossary.addEntry}
-              onUpdateEntry={glossary.updateEntry}
-              onDeleteEntry={glossary.deleteEntry}
-              onSaveExcelLink={glossary.saveLinkedExcelMetadata}
-              onExportExcel={glossary.exportToExcel}
-              onImportExcel={glossary.importFromExcel}
-              onGrantEditorAccess={glossary.handleGrantEditorAccess}
-              onRevokeEditorAccess={glossary.handleRevokeEditorAccess}
-            />
+            <MizzimaGlossaryViewer notify={notify} />
           </motion.div>
         ) : (
           <>
@@ -213,17 +169,24 @@ const App: React.FC = () => {
               transition={{ duration: 0.35, ease: 'easeOut' }}
             >
               <WorkspaceDeck
+                outputLanguage={newsGen.outputLanguage}
+                onOutputLanguageChange={newsGen.handleOutputLanguageChange}
                 selectedInputMode={newsGen.selectedInputMode}
                 onInputModeChange={newsGen.handleInputModeChange}
                 selectedContentType={newsGen.selectedContentType}
                 onContentTypeChange={newsGen.handleContentTypeChange}
                 selectedContentStyle={newsGen.selectedContentStyle}
                 onContentStyleChange={newsGen.handleContentStyleChange}
+                selectedEnglishStyle={newsGen.englishStyle}
+                onEnglishStyleChange={newsGen.handleEnglishStyleChange}
                 selectedOutputLength={newsGen.selectedOutputLength}
                 onOutputLengthChange={newsGen.handleOutputLengthChange}
                 preferredModel={newsGen.preferredModel}
                 onPreferredModelChange={newsGen.handlePreferredModelChange}
+                preferredTranslationEngine={newsGen.preferredTranslationEngine}
+                onPreferredTranslationEngineChange={newsGen.handlePreferredTranslationEngineChange}
                 modelPoolHealth={newsGen.modelPoolHealth}
+                translationEngineHealth={newsGen.translationEngineHealth}
                 onRefreshModelPool={newsGen.refreshModelPoolHealth}
                 urlInput={newsGen.urlInput}
                 onUrlChange={newsGen.handleUrlChange}
@@ -255,6 +218,7 @@ const App: React.FC = () => {
               transition={{ duration: 0.4, delay: 0.05, ease: 'easeOut' }}
             >
               <OutputSection
+                outputLanguage={newsGen.outputLanguage}
                 isLoading={newsGen.isLoading}
                 isGeneratingTitles={newsGen.isGeneratingTitles}
                 isGeneratingBulletins={newsGen.isGeneratingBulletins}
@@ -269,6 +233,8 @@ const App: React.FC = () => {
                 category={newsGen.category}
                 wasServedFromCache={newsGen.wasServedFromCache}
                 modelInfo={newsGen.lastModelInfo}
+                translationEngineInfo={newsGen.lastTranslationEngineInfo}
+                generationMetadata={newsGen.generationMetadata}
                 proofreadScriptContent={newsGen.proofreadScriptContent}
                 extractedKeywords={newsGen.extractedKeywords}
                 onDownloadFile={newsGen.downloadFile}
@@ -285,13 +251,13 @@ const App: React.FC = () => {
         )}
       </main>
 
-      <footer className="border-t border-stone-200 bg-white mt-12 py-6 px-4">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-stone-600 font-sans">
+      <footer className="border-t border-[#1a1a1a]/12 bg-[#fdfcfb] mt-12 py-6 px-4">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#1a1a1a]/65 font-sans">
           <p>&copy; {new Date().getFullYear()} MZM News Writer · Mizzima Newsroom Editorial Tool</p>
           <button
             type="button"
             onClick={newsGen.handleClearCache}
-            className="min-h-[36px] px-3 py-1.5 text-stone-600 hover:text-blue-700 hover:underline cursor-pointer"
+            className="min-h-[36px] px-3 py-1.5 text-[#1a1a1a]/70 hover:text-[#b41e1e] hover:underline cursor-pointer"
           >
             {UI_STRINGS_MY.CLEAR_CACHE_BUTTON}
           </button>

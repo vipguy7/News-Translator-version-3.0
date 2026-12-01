@@ -58,21 +58,27 @@ const ScriptTypeSelector: React.FC<ScriptTypeSelectorProps> = ({
               type="button"
               onClick={() => onTypeChange(option.value)}
               aria-pressed={isSelected}
-              className={`ios-pressable min-h-[56px] flex items-center text-left px-4 py-3 rounded-xl border transition-colors cursor-pointer ${
+              className={`ios-pressable min-h-[56px] flex items-center text-left px-4 py-3 rounded-[4px] border transition-colors cursor-pointer ${
                 isSelected
-                  ? 'bg-blue-50/70 border-blue-600 shadow-xs'
-                  : 'bg-white border-stone-200 hover:bg-stone-50 hover:border-stone-300'
+                  ? 'bg-[#f7f5f0] border-[#b41e1e]'
+                  : 'bg-white border-[#1a1a1a]/12 hover:bg-[#f7f5f0]/70 hover:border-[#1a1a1a]/25'
               }`}
             >
-              <div className={`p-2 rounded-lg mr-3 border ${option.iconStyle} shrink-0`}>
+              <div
+                className={`p-2 rounded-[2px] mr-3 border shrink-0 ${
+                  isSelected
+                    ? 'bg-[#1a1a1a] border-[#1a1a1a] text-white'
+                    : 'bg-[#f7f5f0] border-[#1a1a1a]/12 text-[#1a1a1a]/70'
+                }`}
+              >
                 <Icon className="w-4 h-4" />
               </div>
               <div className="space-y-1 min-w-0">
-                <p className="text-xs sm:text-sm font-semibold text-stone-950 font-sans leading-snug">
+                <p className="text-xs sm:text-sm font-semibold text-[#1a1a1a] font-sans leading-snug">
                   {option.label}
                 </p>
                 {showDetails && (
-                  <p className="text-xs text-stone-600 font-sans leading-relaxed animate-fade-in">
+                  <p className="text-xs text-[#1a1a1a]/65 font-sans leading-relaxed animate-fade-in">
                     {option.desc}
                   </p>
                 )}

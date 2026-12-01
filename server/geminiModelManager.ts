@@ -2,9 +2,6 @@ import { GoogleGenAI, GenerateContentParameters, GenerateContentResponse } from 
 
 export type GeminiPoolModelId =
   | 'gemini-4-hydrogen'
-  | 'gemini-3.8-flash'
-  | 'gemini-3.5-flash'
-  | 'gemini-3.2-flash'
   | 'gemini-3.1-flash-lite';
 
 export type FailoverEventType =
@@ -25,35 +22,14 @@ export const BURMESE_GEMINI_MODEL_POOL: BurmeseModelDefinition[] = [
     id: 'gemini-4-hydrogen',
     label: 'Gemini 4 Flash',
     tier: 'Primary',
-    burmeseProfile: 'High-accuracy Burmese Unicode, House-Style & Search Grounding',
+    burmeseProfile: 'High-accuracy Burmese & English journalism, House-Style & Search Grounding',
     supportsThinkingLevel: true,
-  },
-  {
-    id: 'gemini-3.8-flash',
-    label: 'Gemini 3.8 Flash',
-    tier: 'Failover 1',
-    burmeseProfile: 'Fast Burmese journalism synthesis & headline generation',
-    supportsThinkingLevel: true,
-  },
-  {
-    id: 'gemini-3.5-flash',
-    label: 'Gemini 3.5 Flash',
-    tier: 'Failover 2',
-    burmeseProfile: 'Balanced Burmese translation & Mizzima prose formatting',
-    supportsThinkingLevel: true,
-  },
-  {
-    id: 'gemini-3.2-flash',
-    label: 'Gemini 3.2 Flash',
-    tier: 'Failover 3',
-    burmeseProfile: 'Reliable Burmese news reporting & structured JSON fallback',
-    supportsThinkingLevel: false,
   },
   {
     id: 'gemini-3.1-flash-lite',
     label: 'Gemini 3.1 Flash Lite',
-    tier: 'Safety Net',
-    burmeseProfile: 'High-quota lightweight Burmese Unicode safety standby',
+    tier: 'Failover Standby',
+    burmeseProfile: 'High-quota lightweight Burmese & English fallback safety net',
     supportsThinkingLevel: true,
   },
 ];
@@ -459,8 +435,9 @@ export async function generateContentWithAutoFailover(
           detail: classified.message.slice(0, 180),
         });
 
-        console.warn(
-          `[GeminiModelManager] ${modelId} encountered ${classified.kind}; failing over to next Burmese-compatible Gemini model. Detail: ${classified.message.slice(0, 150)}`
+        const singleLineDetail = classified.message.replace(/\s+/g, ' ').trim().slice(0, 150);
+        console.info(
+          `[GeminiModelManager] ${modelId} encountered ${classified.kind}; failing over to next Burmese-compatible Gemini model. Detail: ${singleLineDetail}`
         );
         continue;
       }

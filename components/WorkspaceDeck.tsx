@@ -12,15 +12,20 @@ import {
   RefreshCw,
   ChevronDown,
   ChevronUp,
+  Languages,
 } from 'lucide-react';
 import { IosSpinner, IosWaveIndicator } from './IosSpinner';
 import {
   ContentStyleType,
+  EnglishTranslationStyle,
   InputMode,
   ModelHealthSnapshot,
+  OutputLanguageMode,
   OutputLengthMode,
   PreferredModelOption,
   ScriptType,
+  TranslationEngineHealth,
+  TranslationEngineOption,
 } from '../types';
 import UrlInput from './UrlInput';
 import TextAreaInput from './TextAreaInput';
@@ -30,17 +35,24 @@ import ErrorMessage from './ErrorMessage';
 import { UI_STRINGS_MY } from '../constants';
 
 interface WorkspaceDeckProps {
+  outputLanguage: OutputLanguageMode;
+  onOutputLanguageChange: (lang: OutputLanguageMode) => void;
   selectedInputMode: InputMode;
   onInputModeChange: (mode: InputMode) => void;
   selectedContentType: ScriptType;
   onContentTypeChange: (type: ScriptType) => void;
   selectedContentStyle: ContentStyleType;
   onContentStyleChange: (style: ContentStyleType) => void;
+  selectedEnglishStyle: EnglishTranslationStyle;
+  onEnglishStyleChange: (style: EnglishTranslationStyle) => void;
   selectedOutputLength: OutputLengthMode;
   onOutputLengthChange: (length: OutputLengthMode) => void;
   preferredModel: PreferredModelOption;
   onPreferredModelChange: (model: PreferredModelOption) => void;
+  preferredTranslationEngine: TranslationEngineOption;
+  onPreferredTranslationEngineChange: (engine: TranslationEngineOption) => void;
   modelPoolHealth: ModelHealthSnapshot[];
+  translationEngineHealth: TranslationEngineHealth | null;
   onRefreshModelPool: () => void;
   urlInput: string;
   onUrlChange: (val: string) => void;
@@ -71,17 +83,24 @@ const INPUT_MODE_TABS = [
 ];
 
 const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
+  outputLanguage,
+  onOutputLanguageChange,
   selectedInputMode,
   onInputModeChange,
   selectedContentType,
   onContentTypeChange,
   selectedContentStyle,
   onContentStyleChange,
+  selectedEnglishStyle,
+  onEnglishStyleChange,
   selectedOutputLength,
   onOutputLengthChange,
   preferredModel,
   onPreferredModelChange,
+  preferredTranslationEngine,
+  onPreferredTranslationEngineChange,
   modelPoolHealth,
+  translationEngineHealth,
   onRefreshModelPool,
   urlInput,
   onUrlChange,
@@ -112,31 +131,31 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
 
   return (
     <section aria-label="News Production Workspace" className="w-full">
-      <div className="bg-white border border-stone-200 p-5 sm:p-8 rounded-2xl shadow-xs space-y-6">
+      <div className="bg-white border border-[#1a1a1a]/12 p-5 sm:p-8 rounded-[4px] space-y-6">
         {/* Header with Segmented Tabs hiding AI Model Fallback Manager */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-stone-200 pb-4">
-          <h2 className="text-lg sm:text-xl font-bold font-serif text-stone-900 flex items-center gap-2.5">
-            <FileText className="w-5 h-5 text-blue-700 shrink-0" />
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#1a1a1a]/12 pb-4">
+          <h2 className="text-xl sm:text-2xl font-bold font-serif text-[#1a1a1a] flex items-center gap-2.5">
+            <FileText className="w-5 h-5 text-[#b41e1e] shrink-0" />
             <span>သတင်းရေးသားမှု ပင်မအလုပ်ခွင်</span>
           </h2>
 
           <div
             role="tablist"
             aria-label="Workspace panels"
-            className="inline-flex items-center gap-1 p-1 bg-stone-100 border border-stone-200 rounded-xl self-start md:self-auto"
+            className="inline-flex items-center gap-1 p-1 bg-[#f7f5f0] border border-[#1a1a1a]/12 rounded-[2px] self-start md:self-auto"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'writer'}
               onClick={() => setActiveTab('writer')}
-              className={`ios-pressable min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-sans font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
+              className={`ios-pressable min-h-[36px] px-3.5 py-1.5 rounded-[2px] text-xs font-sans font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
                 activeTab === 'writer'
-                  ? 'bg-white text-stone-950 shadow-xs'
-                  : 'text-stone-600 hover:text-stone-900'
+                  ? 'bg-[#1a1a1a] text-white'
+                  : 'text-[#1a1a1a]/70 hover:text-[#1a1a1a]'
               }`}
             >
-              <FileText className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+              <FileText className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'writer' ? 'text-white' : 'text-[#b41e1e]'}`} />
               <span>သတင်းရေးသားခန်း</span>
             </button>
 
@@ -145,16 +164,16 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
               role="tab"
               aria-selected={activeTab === 'models'}
               onClick={() => setActiveTab('models')}
-              className={`ios-pressable min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-sans font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
+              className={`ios-pressable min-h-[36px] px-3.5 py-1.5 rounded-[2px] text-xs font-sans font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
                 activeTab === 'models'
-                  ? 'bg-white text-stone-950 shadow-xs'
-                  : 'text-stone-600 hover:text-stone-900'
+                  ? 'bg-[#1a1a1a] text-white'
+                  : 'text-[#1a1a1a]/70 hover:text-[#1a1a1a]'
               }`}
             >
-              <Cpu className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+              <Cpu className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'models' ? 'text-white' : 'text-emerald-700'}`} />
               <span>AI Models & Diagnostics</span>
               {modelPoolHealth.length > 0 && (
-                <span className="font-mono text-[11px] text-stone-500 tabular-nums">
+                <span className={`font-mono text-[11px] tabular-nums ${activeTab === 'models' ? 'text-white/75' : 'text-[#1a1a1a]/50'}`}>
                   ({healthyCount}/{modelPoolHealth.length})
                 </span>
               )}
@@ -164,6 +183,40 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
 
         {activeTab === 'writer' ? (
           <div className="space-y-6 animate-fade-in">
+            {/* 0. Output Language / Translation Mode Switcher */}
+            <div className="bg-[#f7f5f0] border border-[#1a1a1a]/12 rounded-[4px] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#1a1a1a] font-sans">
+                <Languages className="w-4 h-4 text-[#b41e1e] shrink-0" />
+                <span>ဘာသာစကား ဦးတည်ချက် (Translation Mode)</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1 p-1 bg-white border border-[#1a1a1a]/12 rounded-[2px] shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onOutputLanguageChange(OutputLanguageMode.BURMESE)}
+                  aria-pressed={outputLanguage === OutputLanguageMode.BURMESE}
+                  className={`ios-pressable min-h-[38px] px-3 py-1.5 rounded-[2px] text-xs font-sans font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                    outputLanguage === OutputLanguageMode.BURMESE
+                      ? 'bg-[#1a1a1a] text-white'
+                      : 'text-[#1a1a1a]/75 hover:bg-[#f7f5f0]'
+                  }`}
+                >
+                  မြန်မာဘာသာ (En → My)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOutputLanguageChange(OutputLanguageMode.ENGLISH)}
+                  aria-pressed={outputLanguage === OutputLanguageMode.ENGLISH}
+                  className={`ios-pressable min-h-[38px] px-3 py-1.5 rounded-[2px] text-xs font-sans font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                    outputLanguage === OutputLanguageMode.ENGLISH
+                      ? 'bg-[#b41e1e] text-white'
+                      : 'text-[#1a1a1a]/75 hover:bg-[#f7f5f0]'
+                  }`}
+                >
+                  English Translation (My → En)
+                </button>
+              </div>
+            </div>
+
             {/* 1. Input Source Selector: URL or Copied Texts */}
             <div className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -175,15 +228,15 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
                       type="button"
                       onClick={() => onInputModeChange(mode)}
                       aria-pressed={isSelected}
-                      className={`ios-pressable min-h-[52px] flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl border text-center transition-colors cursor-pointer ${
+                      className={`ios-pressable min-h-[52px] flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-[2px] border text-center transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-blue-600 border-blue-600 text-white font-semibold shadow-xs'
-                          : 'bg-stone-50/70 border-stone-200 text-stone-700 hover:bg-stone-100 hover:border-stone-300'
+                          ? 'bg-[#1a1a1a] border-[#1a1a1a] text-white font-semibold'
+                          : 'bg-[#fdfcfb] border-[#1a1a1a]/15 text-[#1a1a1a]/80 hover:bg-[#f7f5f0] hover:border-[#1a1a1a]/30'
                       }`}
                     >
                       <Icon
                         className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
-                          isSelected ? 'text-white scale-110' : 'text-stone-500'
+                          isSelected ? 'text-[#e55353] scale-110' : 'text-[#1a1a1a]/50'
                         }`}
                       />
                       <span className="text-xs sm:text-sm font-sans whitespace-nowrap">{label}</span>
@@ -197,15 +250,27 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
                   <UrlInput
                     value={urlInput}
                     onChange={onUrlChange}
-                    label={UI_STRINGS_MY.ENTER_URL_PROMPT}
+                    label={
+                      outputLanguage === OutputLanguageMode.ENGLISH
+                        ? 'မြန်မာသတင်း ဝဘ်လင့်ခ် ထည့်သွင်းပါ (Burmese Article URL):'
+                        : UI_STRINGS_MY.ENTER_URL_PROMPT
+                    }
                     placeholder={UI_STRINGS_MY.URL_PLACEHOLDER}
                   />
                 ) : (
                   <TextAreaInput
                     value={copiedTextInput}
                     onChange={onCopiedTextChange}
-                    label={UI_STRINGS_MY.PASTE_TEXT_PROMPT}
-                    placeholder={UI_STRINGS_MY.PASTE_TEXT_PLACEHOLDER}
+                    label={
+                      outputLanguage === OutputLanguageMode.ENGLISH
+                        ? 'မြန်မာသတင်းစာသား ကူးထည့်ပါ (Paste Burmese News Text):'
+                        : UI_STRINGS_MY.PASTE_TEXT_PROMPT
+                    }
+                    placeholder={
+                      outputLanguage === OutputLanguageMode.ENGLISH
+                        ? 'ဤနေရာတွင် အင်္ဂလိပ်ဘာသာသို့ ပြန်ဆိုလိုသော မြန်မာသတင်းစာသားကို ကူးထည့်ပါ...'
+                        : UI_STRINGS_MY.PASTE_TEXT_PLACEHOLDER
+                    }
                   />
                 )}
               </div>
@@ -221,14 +286,17 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
 
             {/* 3. Content Length & Reporting Style */}
             <ScriptLengthSelector
+              outputLanguage={outputLanguage}
               selectedStyle={selectedContentStyle}
               onStyleChange={onContentStyleChange}
+              selectedEnglishStyle={selectedEnglishStyle}
+              onEnglishStyleChange={onEnglishStyleChange}
               selectedLength={selectedOutputLength}
               onLengthChange={onOutputLengthChange}
             />
 
             {/* 4. SEO Optimization Toggle + Folded Tips Toggle */}
-            <div className="pt-4 border-t border-stone-200 space-y-3">
+            <div className="pt-4 border-t border-[#1a1a1a]/12 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <label className="flex items-center cursor-pointer min-h-[40px] group">
                   <div className="relative shrink-0">
@@ -240,7 +308,7 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
                     />
                     <div
                       className={`w-11 h-6 rounded-full transition-colors ${
-                        useSEO ? 'bg-blue-600' : 'bg-stone-300'
+                        useSEO ? 'bg-[#b41e1e]' : 'bg-stone-300'
                       }`}
                     />
                     <div
@@ -249,7 +317,7 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
                       }`}
                     />
                   </div>
-                  <span className="ml-3 text-sm font-semibold text-stone-800 font-sans group-hover:text-blue-700 transition-colors">
+                  <span className="ml-3 text-sm font-semibold text-[#1a1a1a] font-sans group-hover:text-[#b41e1e] transition-colors">
                     {UI_STRINGS_MY.SEO_OPTIMIZATION_TOGGLE}
                   </span>
                 </label>
@@ -301,7 +369,7 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
                 onClick={onGenerateScript}
                 disabled={isGenerateDisabled}
                 aria-live="polite"
-                className="ios-pressable group w-full min-h-[48px] bg-blue-600 hover:bg-blue-700 disabled:bg-stone-100 disabled:text-stone-400 disabled:border disabled:border-stone-200 text-white font-semibold py-3 px-8 rounded-xl shadow-xs transition-colors cursor-pointer font-sans text-base flex items-center justify-center gap-2.5"
+                className="ios-pressable group w-full min-h-[50px] bg-[#1a1a1a] hover:bg-[#b41e1e] disabled:bg-stone-100 disabled:text-stone-400 disabled:border disabled:border-stone-200 text-white font-semibold py-3 px-8 rounded-[2px] transition-colors cursor-pointer font-sans text-base flex items-center justify-center gap-2.5"
               >
                 {isGenerateDisabled ? (
                   <Sparkles className="w-4 h-4 shrink-0" />
@@ -316,12 +384,12 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
                   type="button"
                   onClick={onGenerateTitles}
                   disabled={isSeoToolsDisabled}
-                  className="ios-pressable min-h-[44px] bg-stone-50 hover:bg-stone-100 disabled:bg-stone-50 disabled:text-stone-400 text-stone-800 border border-stone-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-sans font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  className="ios-pressable min-h-[44px] bg-[#fdfcfb] hover:bg-[#f7f5f0] disabled:bg-stone-50 disabled:text-stone-400 text-[#1a1a1a] border border-[#1a1a1a]/15 rounded-[2px] px-4 py-2.5 text-xs sm:text-sm font-sans font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
                   {isGeneratingTitles ? (
-                    <IosSpinner size={16} className="text-blue-700" label="Generating titles" />
+                    <IosSpinner size={16} className="text-[#b41e1e]" label="Generating titles" />
                   ) : (
-                    <Heading className="w-4 h-4 text-blue-700 shrink-0" />
+                    <Heading className="w-4 h-4 text-[#b41e1e] shrink-0" />
                   )}
                   <span>
                     {isGeneratingTitles
@@ -334,7 +402,7 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
                   type="button"
                   onClick={onGenerateBulletins}
                   disabled={isSeoToolsDisabled}
-                  className="ios-pressable min-h-[44px] bg-stone-50 hover:bg-stone-100 disabled:bg-stone-50 disabled:text-stone-400 text-stone-800 border border-stone-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-sans font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  className="ios-pressable min-h-[44px] bg-[#fdfcfb] hover:bg-[#f7f5f0] disabled:bg-stone-50 disabled:text-stone-400 text-[#1a1a1a] border border-[#1a1a1a]/15 rounded-[2px] px-4 py-2.5 text-xs sm:text-sm font-sans font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
                   {isGeneratingBulletins ? (
                     <IosSpinner size={16} className="text-emerald-700" label="Generating bulletins" />
@@ -372,12 +440,9 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
                     onChange={(e) => onPreferredModelChange(e.target.value as PreferredModelOption)}
                     className="min-h-[38px] px-3 py-1.5 bg-white border border-stone-300 rounded-xl text-xs font-sans font-semibold text-stone-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-600"
                   >
-                    <option value="auto">Auto Failover (All Burmese Flash Models)</option>
+                    <option value="auto">Auto Failover (All Valid Flash Models)</option>
                     <option value="gemini-4-hydrogen">Prefer Gemini 4 Flash (Primary)</option>
-                    <option value="gemini-3.8-flash">Prefer Gemini 3.8 Flash</option>
-                    <option value="gemini-3.5-flash">Prefer Gemini 3.5 Flash</option>
-                    <option value="gemini-3.2-flash">Prefer Gemini 3.2 Flash</option>
-                    <option value="gemini-3.1-flash-lite">Prefer Gemini 3.1 Flash Lite</option>
+                    <option value="gemini-3.1-flash-lite">Prefer Gemini 3.1 Flash Lite (Fallback)</option>
                   </select>
                   <button
                     type="button"
@@ -391,7 +456,7 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
               </div>
 
               {modelPoolHealth.length > 0 && (
-                <div className="border-t border-stone-200/80 pt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs font-sans">
+                <div className="border-t border-stone-200/80 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs font-sans">
                   {modelPoolHealth.map((m) => (
                     <div
                       key={m.id}
@@ -422,6 +487,68 @@ const WorkspaceDeck: React.FC<WorkspaceDeckProps> = ({
                   ))}
                 </div>
               )}
+
+              {/* Literal Translation Reference Engine Selector & Health Card */}
+              <div className="border-t border-stone-200/80 pt-4 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <h4 className="text-xs font-bold text-stone-900 font-sans flex items-center gap-1.5">
+                      <Languages className="w-3.5 h-3.5 text-[#b41e1e] shrink-0" />
+                      <span>Literal Translation Engine (En ↔ My Reference)</span>
+                    </h4>
+                    <p className="text-[11px] text-stone-600 font-sans leading-relaxed">
+                      OpenAI Free Service (OpenRouter Free / OpenAI Compatible) ဖြင့် တိုက်ရိုက်ဘာသာပြန် အကိုးအကား ထုတ်ယူပြီး Gemini မှ မဇ္ဈိမစံနှုန်းဖြင့် ပြန်လည်ရေးသားပေးပါသည်။ မရရှိပါက Gemini သို့ အလိုအလျောက် ပြောင်းလဲပေးမည်။
+                    </p>
+                  </div>
+
+                  <select
+                    aria-label="Select literal translation engine"
+                    value={preferredTranslationEngine}
+                    onChange={(e) =>
+                      onPreferredTranslationEngineChange(e.target.value as TranslationEngineOption)
+                    }
+                    className="min-h-[38px] px-3 py-1.5 bg-white border border-stone-300 rounded-xl text-xs font-sans font-semibold text-stone-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-600 shrink-0"
+                  >
+                    <option value="auto">Auto (OpenAI Free Service → Gemini Fallback)</option>
+                    <option value="openai_free">Prefer OpenAI Free Model Service</option>
+                    <option value="gemini">Gemini Only (All Passes)</option>
+                  </select>
+                </div>
+
+                {translationEngineHealth && (
+                  <div className="bg-white border border-stone-200/80 rounded-lg px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs font-sans">
+                    <div className="min-w-0">
+                      <span className="font-semibold text-stone-900">
+                        {translationEngineHealth.label}
+                      </span>
+                      <span aria-hidden="true" className="mx-1.5 text-stone-300">
+                        ·
+                      </span>
+                      <span className="text-[11px] text-stone-500 tabular-nums">
+                        {translationEngineHealth.providerName || 'OpenAI Compatible'} ·{' '}
+                        {translationEngineHealth.model || 'openrouter/free'} · OK{' '}
+                        {translationEngineHealth.successCount} · Failover{' '}
+                        {translationEngineHealth.failoverCount}
+                      </span>
+                    </div>
+                    <span
+                      className={`font-mono text-[11px] font-semibold tabular-nums shrink-0 ${
+                        translationEngineHealth.status === 'ready'
+                          ? 'text-emerald-700'
+                          : translationEngineHealth.status === 'cooldown'
+                            ? 'text-amber-700'
+                            : 'text-stone-500'
+                      }`}
+                    >
+                      {translationEngineHealth.status === 'ready'
+                        ? 'Ready'
+                        : translationEngineHealth.status === 'cooldown'
+                          ? `Cooldown ${translationEngineHealth.cooldownSecondsRemaining}s`
+                          : 'Not Configured — Using Gemini'}
+                    </span>
+                  </div>
+                )}
+              </div>
 
               <div className="border-t border-stone-200/80 pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-0.5">
