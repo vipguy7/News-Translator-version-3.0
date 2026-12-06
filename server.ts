@@ -1,4 +1,6 @@
 import fs from 'fs';
+import dns from 'node:dns/promises';
+import net from 'node:net';
 import express from 'express';
 import path from 'path';
 import cors from 'cors';
@@ -215,9 +217,31 @@ async function startServer() {
     }
   });
 
+  const safeParseJson = <T = any>(rawText: string, fallback: T): T => {
+    const cleaned = String(rawText || '')
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+    if (!cleaned) return fallback;
+    try {
+      return JSON.parse(cleaned) as T;
+    } catch {
+      const start = cleaned.indexOf('{');
+      const end = cleaned.lastIndexOf('}');
+      if (start !== -1 && end > start) {
+        return JSON.parse(cleaned.slice(start, end + 1)) as T;
+      }
+      throw new Error('Invalid JSON response returned by AI model.');
+    }
+  };
+
   app.post('/api/proofread', async (req, res) => {
     try {
       const { script, customRulesText, preferredModel, outputLanguage } = req.body;
+      if (typeof script !== 'string' || !script.trim()) {
+        return res.status(400).json({ error: 'Script text is required for proofreading.' });
+      }
       const ai = getAiClient(req);
 
       const baseInstruction =
@@ -250,6 +274,9 @@ async function startServer() {
   app.post('/api/generate-seo', async (req, res) => {
     try {
       const { script, preferredModel, outputLanguage } = req.body;
+      if (typeof script !== 'string' || !script.trim()) {
+        return res.status(400).json({ error: 'Script text is required for SEO generation.' });
+      }
       const ai = getAiClient(req);
 
       const seoInstruction =
@@ -281,8 +308,7 @@ Return ONLY a valid JSON object.`
         { preferredModel }
       );
 
-      const text = response.text || '{}';
-      const seoData = JSON.parse(text);
+      const seoData = safeParseJson(response.text || '{}', {});
       res.json({ seoData, modelInfo });
     } catch (error: any) {
       console.error('Error in /api/generate-seo:', error);
@@ -368,7 +394,7 @@ MANDATORY HEADLINE RULES:
         { preferredModel }
       );
 
-      const parsed = JSON.parse((response.text || '{}').trim());
+      const parsed = safeParseJson(response.text || '{}', {});
       res.json({ titlesResult: parsed, modelInfo });
     } catch (error: any) {
       console.error('Error in /api/generate-titles:', error);
@@ -450,7 +476,7 @@ MANDATORY RULES:
         { preferredModel }
       );
 
-      const parsed = JSON.parse((response.text || '{}').trim());
+      const parsed = safeParseJson(response.text || '{}', {});
       res.json({ bulletinsResult: parsed, modelInfo });
     } catch (error: any) {
       console.error('Error in /api/generate-bulletins:', error);
@@ -461,6 +487,9 @@ MANDATORY RULES:
   app.post('/api/categorize-news', async (req, res) => {
     try {
       const { script, preferredModel, outputLanguage } = req.body;
+      if (typeof script !== 'string' || !script.trim()) {
+        return res.status(400).json({ error: 'Script text is required for categorization.' });
+      }
       const ai = getAiClient(req);
 
       const categorizerInstruction =
@@ -503,29 +532,124 @@ Return ONLY the English category name.`
     }
   });
 
+  const isPrivateOrReservedIp = (ip: string): boolean => {
+    const normalized = ip.toLowerCase().replace(/^\[|\]$/g, '');
+    if (net.isIPv4(normalized)) {
+      const parts = normalized.split('.').map(Number);
+      if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return true;
+      const [a, b] = parts;
+      if (a === 0 || a === 10 || a === 127) return true;
+      if (a === 169 && b === 254) return true;
+      if (a === 172 && b >= 16 && b <= 31) return true;
+      if (a === 192 && b === 168) return true;
+      if (a === 100 && b >= 64 && b <= 127) return true;
+      if (a >= 224) return true;
+      return false;
+    }
+    if (net.isIPv6(normalized)) {
+      if (normalized === '::' || normalized === '::1') return true;
+      if (normalized.startsWith('::ffff:')) {
+        return isPrivateOrReservedIp(normalized.slice('::ffff:'.length));
+      }
+      if (
+        normalized.startsWith('fc') ||
+        normalized.startsWith('fd') ||
+        normalized.startsWith('fe8') ||
+        normalized.startsWith('fe9') ||
+        normalized.startsWith('fea') ||
+        normalized.startsWith('feb') ||
+        normalized.startsWith('ff')
+      ) {
+        return true;
+      }
+      return false;
+    }
+    return true;
+  };
+
   const isDisallowedHost = (hostname: string): boolean => {
     const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
     if (
+      !h ||
       h === 'localhost' ||
       h === '0.0.0.0' ||
       h === '::1' ||
       h.endsWith('.local') ||
-      h.startsWith('127.') ||
-      h.startsWith('10.') ||
-      h.startsWith('169.254.') ||
-      h.startsWith('192.168.') ||
-      h.startsWith('fc') ||
-      h.startsWith('fd') ||
-      h.startsWith('fe80:')
+      h.endsWith('.internal') ||
+      h.endsWith('.localhost')
     ) {
       return true;
     }
-    const match172 = h.match(/^172\.(\d+)\./);
-    if (match172) {
-      const secondOctet = Number(match172[1]);
-      if (secondOctet >= 16 && secondOctet <= 31) return true;
+    if (net.isIP(h)) {
+      return isPrivateOrReservedIp(h);
     }
     return false;
+  };
+
+  const assertSafePublicUrl = async (urlObj: URL): Promise<void> => {
+    if (urlObj.protocol !== 'http:' && urlObj.protocol !== 'https:') {
+      throw new Error('HTTP သို့မဟုတ် HTTPS URL များကိုသာ လက်ခံပါသည်။');
+    }
+    if (isDisallowedHost(urlObj.hostname)) {
+      throw new Error('ပြင်ပအများသုံး URL မဟုတ်ပါ။');
+    }
+    const cleanHost = urlObj.hostname.replace(/^\[|\]$/g, '');
+    if (!net.isIP(cleanHost)) {
+      try {
+        const records = await dns.lookup(cleanHost, { all: true });
+        if (!records || records.length === 0) {
+          throw new Error('ဝဘ်ဆိုက်လိပ်စာ (DNS) ရှာမတွေ့ပါ။');
+        }
+        if (records.some((r) => isPrivateOrReservedIp(r.address))) {
+          throw new Error('ပြင်ပအများသုံး URL မဟုတ်ပါ။');
+        }
+      } catch (err: any) {
+        if (err?.message === 'ပြင်ပအများသုံး URL မဟုတ်ပါ။') {
+          throw err;
+        }
+        // Allow downstream fetch/urlContext to surface domain connectivity details if lookup fails transiently
+      }
+    }
+  };
+
+  const fetchWithSafeRedirects = async (startUrl: URL, maxRedirects = 5): Promise<Response> => {
+    let currentUrl = startUrl;
+    for (let i = 0; i <= maxRedirects; i += 1) {
+      await assertSafePublicUrl(currentUrl);
+      const response = await fetch(currentUrl.toString(), {
+        method: 'GET',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(18000),
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36',
+          Accept:
+            'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+          'Accept-Language': 'en-US,en;q=0.9,my;q=0.8',
+          'Cache-Control': 'no-cache',
+          Pragma: 'no-cache',
+          'Sec-Fetch-Dest': 'document',
+          'Sec-Fetch-Mode': 'navigate',
+          'Sec-Fetch-Site': 'none',
+          'Sec-Fetch-User': '?1',
+          'Upgrade-Insecure-Requests': '1',
+        },
+      });
+
+      if (
+        response.status >= 300 &&
+        response.status < 400 &&
+        response.headers.get('location')
+      ) {
+        const locationHeader = response.headers.get('location')!;
+        currentUrl = new URL(locationHeader, currentUrl);
+        continue;
+      }
+
+      return response;
+    }
+
+    throw new Error('Too many redirects while fetching URL');
   };
 
   const isLikelyChallengeText = (text: string): boolean => {
@@ -539,8 +663,110 @@ Return ONLY the English category name.`
       lower.includes('attention required') ||
       lower.includes('cf-browser-verification') ||
       lower.includes('verify you are human') ||
-      lower.includes('please turn javascript on')
+      lower.includes('please turn javascript on') ||
+      lower.includes('access denied') ||
+      lower.includes('403 forbidden') ||
+      lower.includes('url_access_failed')
     );
+  };
+
+  const isLikelyUrlRefusalText = (text: string): boolean => {
+    const trimmed = text.trim();
+    if (trimmed.length < 150) return true;
+    const lower = trimmed.toLowerCase();
+    return (
+      lower.includes('url_access_failed') ||
+      lower.startsWith('i cannot access') ||
+      lower.startsWith('i am unable to access') ||
+      lower.startsWith('unable to retrieve') ||
+      lower.startsWith('cannot retrieve') ||
+      lower.includes("i don't have access to that url") ||
+      lower.includes('failed to retrieve the content') ||
+      isLikelyChallengeText(trimmed)
+    );
+  };
+
+  const extractWithGeminiUrlContext = async (
+    req: express.Request,
+    targetUrl: string,
+    preferredModel?: string
+  ): Promise<{ title: string; content: string; excerpt: string } | null> => {
+    let ai: GoogleGenAI;
+    try {
+      ai = getAiClient(req);
+    } catch {
+      return null;
+    }
+
+    try {
+      const { response } = await generateContentWithAutoFailover(
+        ai,
+        {
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  text: `Read the web page at this exact URL using URL Context: ${targetUrl}
+
+Extract ONLY the article headline and the complete, verbatim news article body text from that page in its original language.
+Rules:
+- Preserve all facts, quotes, dates, numbers, and paragraphs accurately. Do NOT summarize, translate, or add outside information.
+- Output the headline on the very first line prefixed with "TITLE: ", followed by a blank line and the extracted article paragraphs.
+- If the page is blocked, paywalled, empty, or cannot be retrieved, respond with ONLY the exact token: URL_ACCESS_FAILED`,
+                },
+              ],
+            },
+          ],
+          config: {
+            tools: [{ urlContext: {} }],
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          },
+        },
+        { preferredModel, preserveTools: true }
+      );
+
+      const candidate = (response as any).candidates?.[0];
+      const urlMetadata = candidate?.urlContextMetadata?.urlMetadata;
+      if (Array.isArray(urlMetadata) && urlMetadata.length > 0) {
+        const hasAnySuccess = urlMetadata.some((entry: any) =>
+          String(entry?.urlRetrievalStatus || '').toUpperCase().includes('SUCCESS')
+        );
+        if (!hasAnySuccess) {
+          return null;
+        }
+      }
+
+      const rawText = (response.text || '').trim();
+      if (!rawText || isLikelyUrlRefusalText(rawText)) {
+        return null;
+      }
+
+      const lines = rawText.split(/\r?\n/);
+      let title = '';
+      let content = rawText;
+
+      if (lines[0]?.toUpperCase().startsWith('TITLE:')) {
+        title = lines[0].slice('TITLE:'.length).trim();
+        content = lines.slice(1).join('\n').trim();
+      }
+
+      if (content.length < 150) {
+        return null;
+      }
+
+      return {
+        title,
+        content,
+        excerpt: content.slice(0, 220),
+      };
+    } catch (err: any) {
+      console.info(
+        `[Scrape] Gemini urlContext fallback could not retrieve ${targetUrl}:`,
+        err?.message || err
+      );
+      return null;
+    }
   };
 
   const extractArticleFromHtml = (html: string, targetUrl: string) => {
@@ -628,9 +854,12 @@ Return ONLY the English category name.`
   };
 
   app.post('/api/scrape-url', async (req, res) => {
-    let browser;
+    let browser: any;
     try {
       const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+      const preferredModel =
+        typeof req.body?.preferredModel === 'string' ? req.body.preferredModel : undefined;
+
       if (!rawUrl) {
         return res.status(400).json({ error: 'ကျေးဇူးပြု၍ URL လင့်ခ် ထည့်သွင်းပေးပါ။ (URL is required)' });
       }
@@ -642,31 +871,19 @@ Return ONLY the English category name.`
         return res.status(400).json({ error: 'URL ပုံစံ မမှန်ကန်ပါ။ (Invalid URL format)' });
       }
 
-      if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
-        return res.status(400).json({ error: 'HTTP သို့မဟုတ် HTTPS URL များကိုသာ လက်ခံပါသည်။' });
-      }
-
-      if (isDisallowedHost(parsedUrl.hostname)) {
-        return res.status(400).json({ error: 'ပြင်ပအများသုံး URL မဟုတ်ပါ။' });
+      try {
+        await assertSafePublicUrl(parsedUrl);
+      } catch (validationErr: any) {
+        return res.status(400).json({ error: validationErr?.message || 'URL မမှန်ကန်ပါ။' });
       }
 
       // 1) Fast, container-safe HTTP fetch + JSDOM + Readability (no Chrome required)
       let directError: string | null = null;
+      let directStatus: number | undefined = undefined;
       let partialResult: { title: string; content: string; excerpt: string } | null = null;
 
       try {
-        const response = await fetch(parsedUrl.toString(), {
-          method: 'GET',
-          redirect: 'follow',
-          signal: AbortSignal.timeout(20000),
-          headers: {
-            'User-Agent':
-              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            'Accept-Language': 'en-US,en;q=0.9,my;q=0.8',
-            'Cache-Control': 'no-cache',
-          },
-        });
+        const response = await fetchWithSafeRedirects(parsedUrl);
 
         if (response.ok) {
           const contentType = (response.headers.get('content-type') || '').toLowerCase();
@@ -689,72 +906,92 @@ Return ONLY the English category name.`
             directError = `Unsupported content type: ${contentType}`;
           }
         } else {
+          directStatus = response.status;
           directError = `HTTP ${response.status} ${response.statusText}`;
         }
       } catch (fetchErr: any) {
         directError = fetchErr?.message || 'Direct fetch failed';
       }
 
-      // 2) Optional Puppeteer browser fallback ONLY if a Chrome/Chromium binary is actually available
-      const puppeteer = await import('puppeteer').then((m) => m.default);
-      const executablePath = findAvailableChromePath(puppeteer);
+      // 2) Gemini URL Context fallback (handles many Cloudflare / 403 / JS-rendered news sites)
+      const urlContextExtracted = await extractWithGeminiUrlContext(
+        req,
+        parsedUrl.toString(),
+        preferredModel
+      );
+      if (urlContextExtracted) {
+        return res.json(urlContextExtracted);
+      }
 
-      if (executablePath) {
-        browser = await puppeteer.launch({
-          executablePath,
-          args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--disable-dev-shm-usage',
-            '--disable-accelerated-2d-canvas',
-            '--no-first-run',
-            '--no-zygote',
-            '--single-process',
-            '--disable-gpu',
-          ],
-          headless: true,
-        });
+      // 3) Optional Puppeteer browser fallback ONLY if a Chrome/Chromium binary is actually available
+      try {
+        const puppeteer = await import('puppeteer').then((m) => m.default);
+        const executablePath = findAvailableChromePath(puppeteer);
 
-        const page = await browser.newPage();
-        await page.setRequestInterception(true);
-        page.on('request', (request) => {
-          const resourceType = request.resourceType();
-          if (['image', 'stylesheet', 'font', 'media', 'other'].includes(resourceType)) {
-            request.abort();
-          } else {
-            request.continue();
+        if (executablePath) {
+          browser = await puppeteer.launch({
+            executablePath,
+            args: [
+              '--no-sandbox',
+              '--disable-setuid-sandbox',
+              '--disable-dev-shm-usage',
+              '--disable-accelerated-2d-canvas',
+              '--no-first-run',
+              '--no-zygote',
+              '--single-process',
+              '--disable-gpu',
+            ],
+            headless: true,
+          });
+
+          const page = await browser.newPage();
+          await page.setRequestInterception(true);
+          page.on('request', (request: any) => {
+            const resourceType = request.resourceType();
+            if (['image', 'stylesheet', 'font', 'media', 'other'].includes(resourceType)) {
+              request.abort();
+            } else {
+              request.continue();
+            }
+          });
+
+          await page.setUserAgent(
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36'
+          );
+          await page.setViewport({ width: 1280, height: 800 });
+          await page.goto(parsedUrl.toString(), {
+            waitUntil: 'networkidle2',
+            timeout: 30000,
+          });
+          await new Promise((resolve) => setTimeout(resolve, 1200));
+
+          const html = await page.content();
+          const extracted = extractArticleFromHtml(html, parsedUrl.toString());
+          if (extracted && extracted.content.length >= 60) {
+            return res.json(extracted);
           }
-        });
-
-        await page.setUserAgent(
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
-        );
-        await page.setViewport({ width: 1280, height: 800 });
-        await page.goto(parsedUrl.toString(), {
-          waitUntil: 'networkidle2',
-          timeout: 35000,
-        });
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-
-        const html = await page.content();
-        const extracted = extractArticleFromHtml(html, parsedUrl.toString());
-        if (extracted && extracted.content.length >= 60) {
-          return res.json(extracted);
         }
+      } catch (puppeteerErr: any) {
+        console.info('[Scrape] Puppeteer fallback unavailable:', puppeteerErr?.message || puppeteerErr);
       }
 
       if (partialResult) {
         return res.json(partialResult);
       }
 
-      throw new Error(
-        directError
-          ? `ဝဘ်ဆိုက်မှ စာသားဆွဲယူ၍ မရနိုင်ပါ (${directError})။ ကျေးဇူးပြု၍ မူရင်းသတင်းစာသားကို ကူးယူပြီး "ကူးထည့်စာသား (Copied Text)" Tab တွင် ထည့်သွင်းအသုံးပြုပေးပါ။`
-          : 'ဤဝဘ်စာမျက်နှာမှ သတင်းစာသား ထုတ်ယူ၍ မရနိုင်ပါ။ ကျေးဇူးပြု၍ စာသားကို ကူးယူပြီး "ကူးထည့်စာသား (Copied Text)" Tab တွင် ထည့်သွင်းပေးပါ။'
-      );
+      const blockedMessage = directError
+        ? `ဝဘ်ဆိုက်မှ စာသားဆွဲယူ၍ မရနိုင်ပါ (${directError})။ ကျေးဇူးပြု၍ မူရင်းသတင်းစာသားကို ကူးယူပြီး "ကူးထည့်စာသား (Copied Text)" Tab တွင် ထည့်သွင်းအသုံးပြုပေးပါ။`
+        : 'ဤဝဘ်စာမျက်နှာမှ သတင်းစာသား ထုတ်ယူ၍ မရနိုင်ပါ။ ကျေးဇူးပြု၍ စာသားကို ကူးယူပြီး "ကူးထည့်စာသား (Copied Text)" Tab တွင် ထည့်သွင်းပေးပါ။';
+
+      console.warn(`[Scrape] Blocked or empty extraction for ${parsedUrl.hostname}: ${directError || 'empty'}`);
+      return res.status(422).json({
+        error: blockedMessage,
+        code: 'URL_FETCH_BLOCKED',
+        upstreamStatus: directStatus,
+      });
     } catch (error: any) {
       console.error('Error in /api/scrape-url:', error);
-      res.status(500).json({ error: error.message || 'Scraping failed' });
+      return res.status(500).json({ error: error.message || 'Scraping failed' });
     } finally {
       if (browser) {
         try {

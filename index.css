@@ -8,18 +8,55 @@
   --font-newspaper-body: "Noto Sans Myanmar", "Plus Jakarta Sans", sans-serif;
 }
 
+:root {
+  color-scheme: light;
+  --md-sys-color-primary: #b41e1e;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: color-mix(in srgb, #b41e1e 11%, #fdfcfb);
+  --md-sys-color-on-primary-container: #6b0f0f;
+  --md-sys-color-secondary: #1a1a1a;
+  --md-sys-color-on-secondary: #ffffff;
+  --md-sys-color-secondary-container: #ece7dd;
+  --md-sys-color-on-secondary-container: #1a1a1a;
+  --md-sys-color-surface: #fdfcfb;
+  --md-sys-color-surface-container-lowest: #ffffff;
+  --md-sys-color-surface-container-low: #f9f7f3;
+  --md-sys-color-surface-container: #f4f1ea;
+  --md-sys-color-surface-container-high: #ece7dd;
+  --md-sys-color-on-surface: #1a1a1a;
+  --md-sys-color-on-surface-variant: color-mix(in srgb, #1a1a1a 68%, transparent);
+  --md-sys-color-outline: color-mix(in srgb, #1a1a1a 24%, transparent);
+  --md-sys-color-outline-variant: color-mix(in srgb, #1a1a1a 12%, transparent);
+  --md-sys-color-success: #15803d;
+  --md-sys-color-warning: #b45309;
+  --md-sys-color-error: #b91c1c;
+  --md-sys-shape-xs: 6px;
+  --md-sys-shape-sm: 8px;
+  --md-sys-shape-md: 12px;
+  --md-sys-shape-lg: 16px;
+  --md-sys-shape-xl: 24px;
+  --md-sys-motion-standard: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
+}
+
 @layer base {
+  html {
+    scrollbar-gutter: stable;
+    scroll-behavior: smooth;
+  }
+
   html,
   body {
     margin: 0;
     padding: 0;
-    background-color: #fdfcfb;
-    color: #1a1a1a;
-    font-family: "Noto Sans Myanmar", "Plus Jakarta Sans", Roboto, system-ui, -apple-system, sans-serif;
+    min-height: 100dvh;
+    background-color: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   h1,
@@ -32,21 +69,26 @@
     text-wrap: balance;
   }
 
-  button, input, select, textarea {
-    font-family: "Noto Sans Myanmar", "Plus Jakarta Sans", Roboto, system-ui, -apple-system, sans-serif;
+  p {
+    text-wrap: pretty;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: var(--font-sans);
   }
 
   *:focus-visible {
-    outline: 2px solid #b41e1e;
+    outline: 2px solid var(--md-sys-color-primary);
     outline-offset: 2px;
   }
 }
 
-/* Google Material 2 Design Icons & Components */
-.material-symbols-outlined,
-.material-icons-outlined,
-.material-icons {
-  font-family: 'Material Symbols Outlined', 'Material Icons Outlined', 'Material Icons';
+/* Google Material Symbols Outlined */
+.material-symbols-outlined {
+  font-family: "Material Symbols Outlined";
   font-weight: 400;
   font-style: normal;
   font-size: 20px;
@@ -59,82 +101,222 @@
   white-space: nowrap;
   word-wrap: normal;
   direction: ltr;
-  -webkit-font-feature-settings: 'liga';
+  font-feature-settings: "liga";
+  -webkit-font-feature-settings: "liga";
   -webkit-font-smoothing: antialiased;
   vertical-align: middle;
+  transition: font-variation-settings 0.18s var(--md-sys-motion-standard);
 }
 
-/* Material Design 2 Card Elevation */
-.md2-card {
-  background-color: #ffffff;
-  border-radius: 4px;
-  box-shadow: 0 1px 3px rgba(60, 64, 67, 0.3), 0 1px 2px rgba(60, 64, 67, 0.15);
-  transition: box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+/* Material 3 Surface & Elevation Cards */
+.m3-surface-card {
+  background-color: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-lg);
+  transition: border-color 0.2s var(--md-sys-motion-standard),
+    box-shadow 0.2s var(--md-sys-motion-standard);
 }
 
-.md2-card:hover {
-  box-shadow: 0 2px 6px 2px rgba(60, 64, 67, 0.15), 0 1px 2px rgba(60, 64, 67, 0.3);
+.m3-surface-tonal {
+  background-color: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-md);
 }
 
-/* Material Design 2 Button Styles */
-.md2-btn {
-  font-family: "Noto Sans Myanmar", "Plus Jakarta Sans", Roboto, sans-serif;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  border-radius: 4px;
-  min-height: 40px;
-  padding: 0 16px;
+/* Modern CSS :has() declarative field & option states */
+.m3-field-group {
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-md);
+  background-color: var(--md-sys-color-surface-container-lowest);
+  transition: border-color 0.18s var(--md-sys-motion-standard),
+    box-shadow 0.18s var(--md-sys-motion-standard),
+    background-color 0.18s var(--md-sys-motion-standard);
+}
+
+.m3-field-group:has(input:focus-visible, textarea:focus-visible, select:focus-visible) {
+  border-color: var(--md-sys-color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 14%, transparent);
+}
+
+.m3-field-group:has([aria-invalid="true"]) {
+  border-color: var(--md-sys-color-error);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-error) 12%, transparent);
+}
+
+.m3-option-card {
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-md);
+  background-color: var(--md-sys-color-surface-container-lowest);
+  transition: background-color 0.18s var(--md-sys-motion-standard),
+    border-color 0.18s var(--md-sys-motion-standard),
+    transform 0.14s var(--md-sys-motion-standard);
+}
+
+.m3-option-card:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 3%, var(--md-sys-color-surface-container-lowest));
+  border-color: var(--md-sys-color-outline);
+}
+
+.m3-option-card[aria-pressed="true"],
+.m3-option-card:has(input:checked) {
+  background-color: var(--md-sys-color-primary-container);
+  border-color: color-mix(in srgb, var(--md-sys-color-primary) 55%, transparent);
+}
+
+.m3-option-card:active:not(:disabled) {
+  transform: scale(0.988);
+}
+
+/* Material 3 Button State Layers powered by color-mix() */
+.m3-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
-  user-select: none;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  border-radius: var(--md-sys-shape-md);
   cursor: pointer;
+  user-select: none;
+  transition: background-color 0.18s var(--md-sys-motion-standard),
+    border-color 0.18s var(--md-sys-motion-standard),
+    color 0.18s var(--md-sys-motion-standard),
+    box-shadow 0.18s var(--md-sys-motion-standard),
+    transform 0.12s var(--md-sys-motion-standard);
 }
 
-.md2-btn:active:not(:disabled) {
+.m3-btn:active:not(:disabled) {
   transform: scale(0.98);
 }
 
-.md2-btn-contained {
-  background-color: #1a1a1a;
-  color: #ffffff;
-  box-shadow: 0 1px 3px 0 rgba(60, 64, 67, 0.3), 0 4px 8px 3px rgba(60, 64, 67, 0.15);
-}
-
-.md2-btn-contained:hover:not(:disabled) {
-  background-color: #b41e1e;
-  box-shadow: 0 2px 6px 2px rgba(60, 64, 67, 0.15), 0 1px 2px rgba(60, 64, 67, 0.3);
-}
-
-.md2-btn-contained:disabled {
-  background-color: rgba(0, 0, 0, 0.12);
-  color: rgba(0, 0, 0, 0.38);
+.m3-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
   box-shadow: none;
-  cursor: not-allowed;
 }
 
-.md2-btn-outlined {
+.m3-btn-filled {
+  background-color: var(--md-sys-color-secondary);
+  color: var(--md-sys-color-on-secondary);
+  box-shadow: 0 1px 2px color-mix(in srgb, #000 18%, transparent);
+}
+
+.m3-btn-filled:hover:not(:disabled) {
+  background-color: var(--md-sys-color-primary);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--md-sys-color-primary) 26%, transparent);
+}
+
+.m3-btn-primary {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--md-sys-color-primary) 28%, transparent);
+}
+
+.m3-btn-primary:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--md-sys-color-primary) 88%, #000);
+}
+
+.m3-btn-tonal {
+  background-color: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.m3-btn-tonal:hover:not(:disabled) {
+  background-color: var(--md-sys-color-surface-container-high);
+}
+
+.m3-btn-outlined {
+  background-color: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
+  border: 1px solid var(--md-sys-color-outline);
+}
+
+.m3-btn-outlined:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 4%, var(--md-sys-color-surface-container-lowest));
+  border-color: color-mix(in srgb, var(--md-sys-color-on-surface) 42%, transparent);
+}
+
+.m3-btn-text {
   background-color: transparent;
-  color: #1a1a1a;
-  border: 1px solid rgba(26, 26, 26, 0.2);
+  color: var(--md-sys-color-on-surface-variant);
 }
 
-.md2-btn-outlined:hover:not(:disabled) {
-  background-color: rgba(26, 26, 26, 0.04);
-  border-color: rgba(26, 26, 26, 0.4);
+.m3-btn-text:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
+  color: var(--md-sys-color-on-surface);
 }
 
-.md2-btn-outlined:disabled {
-  color: rgba(0, 0, 0, 0.38);
-  border-color: rgba(0, 0, 0, 0.12);
-  cursor: not-allowed;
+/* Container Query Contexts for Adaptive Split-Pane & Cards */
+.m3-pane-container {
+  container-type: inline-size;
+  container-name: pane;
 }
 
+.m3-workspace-actions-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+@container pane (min-width: 440px) {
+  .m3-workspace-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.m3-post-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@container pane (max-width: 380px) {
+  .m3-post-actions-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@container pane (min-width: 720px) {
+  .m3-post-actions-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.m3-style-cards-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+@container pane (min-width: 640px) {
+  .m3-style-cards-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.m3-english-style-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+@container pane (min-width: 540px) {
+  .m3-english-style-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Editorial dot pattern */
 .editorial-dot-grid {
   background-image: radial-gradient(circle at 2px 2px, rgba(255, 255, 255, 0.06) 1px, transparent 0);
   background-size: 32px 32px;
+}
+
+/* Fluid editorial display heading */
+.m3-fluid-title {
+  font-size: clamp(1.5rem, 1.2rem + 1.1vw, 2.15rem);
+  line-height: 1.2;
 }
 
 /* Custom editorial scrollbar */
@@ -144,16 +326,16 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #f5f5f4;
+  background: var(--md-sys-color-surface-container-low);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 22%, transparent);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
 }
 
 /* Myanmar script reading comfort */
@@ -169,126 +351,114 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Smooth entrance transitions */
-@keyframes fadeIn {
-  from {
+/* Modern @starting-style transitions for Dialogs, Snackbars & Drawers */
+.m3-surface-enter {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 0.22s var(--md-sys-motion-emphasized),
+    transform 0.22s var(--md-sys-motion-emphasized),
+    display 0.22s allow-discrete;
+}
+
+@starting-style {
+  .m3-surface-enter {
     opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+    transform: translateY(10px) scale(0.98);
   }
 }
 
-.animate-fade-in {
-  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.m3-backdrop-enter {
+  opacity: 1;
+  transition: opacity 0.2s var(--md-sys-motion-standard);
 }
 
-/* iOS Cupertino Toast spring entrance */
-@keyframes iosToastSlideUp {
+@starting-style {
+  .m3-backdrop-enter {
+    opacity: 0;
+  }
+}
+
+/* Material 3 Circular & Linear Progress Indicators */
+@keyframes m3CircularRotate {
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes m3CircularDash {
   0% {
-    opacity: 0;
-    transform: translateY(16px) scale(0.95);
+    stroke-dasharray: 1, 150;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 90, 150;
+    stroke-dashoffset: -35;
   }
   100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+    stroke-dasharray: 90, 150;
+    stroke-dashoffset: -124;
   }
 }
 
-.ios-toast-enter {
-  animation: iosToastSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.m3-circular-spinner {
+  animation: m3CircularRotate 1.4s linear infinite;
 }
 
-/* Authentic 12-blade iOS Activity Indicator */
-@keyframes iosSpinnerFade {
+.m3-circular-path {
+  stroke-linecap: round;
+  animation: m3CircularDash 1.4s ease-in-out infinite;
+}
+
+@keyframes m3LinearIndeterminate {
   0% {
-    opacity: 1;
+    transform: translateX(-100%) scaleX(0.35);
+  }
+  50% {
+    transform: translateX(30%) scaleX(0.65);
   }
   100% {
-    opacity: 0.14;
+    transform: translateX(120%) scaleX(0.35);
   }
 }
 
-.ios-spinner {
+.m3-linear-indeterminate {
+  transform-origin: left center;
+  animation: m3LinearIndeterminate 1.6s var(--md-sys-motion-emphasized) infinite;
+}
+
+/* Material 3 Skeleton Sweep */
+@keyframes m3SkeletonSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.m3-skeleton {
   position: relative;
-  display: inline-block;
-  flex-shrink: 0;
+  overflow: hidden;
+  background-color: var(--md-sys-color-surface-container);
 }
 
-.ios-spinner-blade {
+.m3-skeleton::after {
+  content: "";
   position: absolute;
-  left: 46%;
-  top: 4%;
-  width: 8%;
-  height: 27%;
-  border-radius: 9999px;
-  background-color: currentColor;
-  transform-origin: 50% 170%;
-  animation: iosSpinnerFade 1s linear infinite;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, #ffffff 70%, transparent) 50%,
+    transparent 100%
+  );
+  animation: m3SkeletonSweep 1.5s var(--md-sys-motion-standard) infinite;
 }
 
-.ios-spinner-blade:nth-child(1) { transform: rotate(0deg); animation-delay: -0.9167s; }
-.ios-spinner-blade:nth-child(2) { transform: rotate(30deg); animation-delay: -0.8333s; }
-.ios-spinner-blade:nth-child(3) { transform: rotate(60deg); animation-delay: -0.75s; }
-.ios-spinner-blade:nth-child(4) { transform: rotate(90deg); animation-delay: -0.6667s; }
-.ios-spinner-blade:nth-child(5) { transform: rotate(120deg); animation-delay: -0.5833s; }
-.ios-spinner-blade:nth-child(6) { transform: rotate(150deg); animation-delay: -0.5s; }
-.ios-spinner-blade:nth-child(7) { transform: rotate(180deg); animation-delay: -0.4167s; }
-.ios-spinner-blade:nth-child(8) { transform: rotate(210deg); animation-delay: -0.3333s; }
-.ios-spinner-blade:nth-child(9) { transform: rotate(240deg); animation-delay: -0.25s; }
-.ios-spinner-blade:nth-child(10) { transform: rotate(270deg); animation-delay: -0.1667s; }
-.ios-spinner-blade:nth-child(11) { transform: rotate(300deg); animation-delay: -0.0833s; }
-.ios-spinner-blade:nth-child(12) { transform: rotate(330deg); animation-delay: 0s; }
-
-/* Animated SVG Checkmark stroke draw & spring pop */
-@keyframes iosCheckDraw {
-  0% {
-    stroke-dashoffset: 24;
-    transform: scale(0.8);
-    opacity: 0.4;
-  }
-  65% {
-    stroke-dashoffset: 0;
-    transform: scale(1.12);
-    opacity: 1;
-  }
+/* Material Audio / Voice-Over Equalizer & Live Signal */
+@keyframes m3WavePulse {
+  0%,
   100% {
-    stroke-dashoffset: 0;
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-.ios-check-stroke {
-  stroke-dasharray: 24;
-  stroke-dashoffset: 0;
-  transform-origin: center;
-  animation: iosCheckDraw 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-}
-
-/* Interactive Copy button icon micro-lift */
-.copy-btn-interactive:hover .copy-sheet-front {
-  transform: translate(1px, -1px);
-}
-
-.copy-btn-interactive:hover .copy-sheet-back {
-  transform: translate(-1px, 1px);
-}
-
-.copy-btn-interactive:active {
-  transform: scale(0.96);
-}
-
-.copy-sheet-front,
-.copy-sheet-back {
-  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* Interactive CSS equalizer / audio-news waveform bars */
-@keyframes iosWavePulse {
-  0%, 100% {
     transform: scaleY(0.35);
     opacity: 0.55;
   }
@@ -298,90 +468,30 @@
   }
 }
 
-.ios-wave-bar {
+.m3-wave-bar {
   transform-origin: bottom center;
-  animation: iosWavePulse 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: m3WavePulse 1.05s var(--md-sys-motion-standard) infinite;
 }
 
-.ios-wave-bar:nth-child(1) { animation-delay: 0s; }
-.ios-wave-bar:nth-child(2) { animation-delay: 0.18s; }
-.ios-wave-bar:nth-child(3) { animation-delay: 0.36s; }
-.ios-wave-bar:nth-child(4) { animation-delay: 0.22s; }
+.m3-wave-bar:nth-child(1) { animation-delay: 0s; }
+.m3-wave-bar:nth-child(2) { animation-delay: 0.16s; }
+.m3-wave-bar:nth-child(3) { animation-delay: 0.32s; }
+.m3-wave-bar:nth-child(4) { animation-delay: 0.2s; }
 
-/* Active broadcast / radar pulse ring (only for live/active states) */
-@keyframes iosRadarPing {
+@keyframes m3BroadcastPing {
   0% {
     transform: scale(0.85);
     opacity: 0.75;
   }
-  75%, 100% {
+  75%,
+  100% {
     transform: scale(1.9);
     opacity: 0;
   }
 }
 
-.ios-radar-ring {
-  animation: iosRadarPing 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
-}
-
-/* iOS Skeleton Shimmer (compositor transform) */
-@keyframes iosShimmerSweep {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
-}
-
-.ios-shimmer {
-  position: relative;
-  overflow: hidden;
-  background-color: rgba(231, 229, 228, 0.75);
-}
-
-.ios-shimmer::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.65) 50%,
-    transparent 100%
-  );
-  animation: iosShimmerSweep 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-/* Tactile iOS card / control press */
-.ios-pressable {
-  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    box-shadow 0.16s ease;
-}
-
-.ios-pressable:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-/* Interactive CSS document scan line for proofreading / loading */
-@keyframes iosScanLine {
-  0% {
-    transform: translateY(-100%);
-    opacity: 0.2;
-  }
-  50% {
-    opacity: 0.95;
-  }
-  100% {
-    transform: translateY(220%);
-    opacity: 0.2;
-  }
-}
-
-.ios-scan-beam {
-  animation: iosScanLine 1.8s ease-in-out infinite;
+.m3-broadcast-ring {
+  animation: m3BroadcastPing 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

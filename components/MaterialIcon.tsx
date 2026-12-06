@@ -5,6 +5,7 @@ interface MaterialIconProps {
   size?: number;
   className?: string;
   filled?: boolean;
+  weight?: number;
 }
 
 export const MaterialIcon: React.FC<MaterialIconProps> = ({
@@ -12,6 +13,7 @@ export const MaterialIcon: React.FC<MaterialIconProps> = ({
   size = 20,
   className = '',
   filled = false,
+  weight = 450,
 }) => {
   return (
     <span
@@ -20,7 +22,7 @@ export const MaterialIcon: React.FC<MaterialIconProps> = ({
         fontSize: `${size}px`,
         width: `${size}px`,
         height: `${size}px`,
-        fontVariationSettings: filled ? "'FILL' 1, 'wght' 500" : "'FILL' 0, 'wght' 450",
+        fontVariationSettings: `'FILL' ${filled ? 1 : 0}, 'wght' ${filled ? Math.max(weight, 500) : weight}, 'GRAD' 0, 'opsz' ${size >= 24 ? 24 : 20}`,
       }}
       aria-hidden="true"
     >

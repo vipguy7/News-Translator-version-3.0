@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { UI_STRINGS_MY } from '../constants';
+import MaterialIcon from './MaterialIcon';
 import {
-  IosSpinner,
-  IosWaveIndicator,
-  IosBroadcastIndicator,
-  IosCheckIcon,
-} from './IosSpinner';
+  MaterialCircularProgress,
+  MaterialLinearProgress,
+  MaterialWaveIndicator,
+  MaterialBroadcastIndicator,
+} from './MaterialProgress';
+import { MaterialCard } from './MaterialUI';
 
 export type LoadingMode =
   | 'auth'
@@ -70,36 +72,31 @@ const STAGES: Record<LoadingMode, LoadingStage[]> = {
 const ModeVisualIndicator: React.FC<{ mode: LoadingMode }> = ({ mode }) => {
   if (mode === 'bulletins') {
     return (
-      <div className="w-12 h-12 rounded-2xl bg-stone-100/90 border border-stone-200/80 flex items-center justify-center shadow-xs">
-        <IosBroadcastIndicator active />
+      <div className="w-11 h-11 rounded-[12px] bg-[#f4f1ea] border border-[#1a1a1a]/10 flex items-center justify-center">
+        <MaterialBroadcastIndicator active />
       </div>
     );
   }
 
   if (mode === 'generate' || mode === 'titles') {
     return (
-      <div className="w-12 h-12 rounded-2xl bg-blue-50/90 border border-blue-200/70 flex items-center justify-center shadow-xs">
-        <IosWaveIndicator className="text-blue-600" />
+      <div className="w-11 h-11 rounded-[12px] bg-[#f9ecec] border border-[#b41e1e]/20 flex items-center justify-center">
+        <MaterialWaveIndicator className="text-[#b41e1e]" />
       </div>
     );
   }
 
   if (mode === 'proofread') {
     return (
-      <div className="relative w-12 h-12 rounded-2xl bg-stone-100/90 border border-stone-200/80 overflow-hidden flex items-center justify-center shadow-xs">
-        <div className="space-y-1.5 w-7">
-          <div className="h-1 bg-stone-300 rounded-full w-full" />
-          <div className="h-1 bg-stone-300 rounded-full w-5" />
-          <div className="h-1 bg-stone-300 rounded-full w-6" />
-        </div>
-        <div className="ios-scan-beam absolute inset-x-1 top-1 h-0.5 bg-blue-600 rounded-full shadow-[0_0_8px_rgba(37,99,235,0.65)]" />
+      <div className="w-11 h-11 rounded-[12px] bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700">
+        <MaterialIcon name="spellcheck" size={22} />
       </div>
     );
   }
 
   return (
-    <div className="w-12 h-12 rounded-2xl bg-stone-100/90 border border-stone-200/80 flex items-center justify-center shadow-xs">
-      <IosSpinner size={26} className="text-stone-700" label={UI_STRINGS_MY.LOADING} />
+    <div className="w-11 h-11 rounded-[12px] bg-[#f4f1ea] border border-[#1a1a1a]/10 flex items-center justify-center">
+      <MaterialCircularProgress size={22} className="text-[#b41e1e]" label={UI_STRINGS_MY.LOADING} />
     </div>
   );
 };
@@ -154,79 +151,68 @@ const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({ mode = 'generate' }) =>
 
   if (mode === 'auth') {
     return (
-      <div
-        className="w-full max-w-sm mx-auto bg-white/85 backdrop-blur-2xl border border-stone-200/90 rounded-[28px] p-7 shadow-[0_20px_50px_rgba(28,25,23,0.08)] flex flex-col items-center text-center space-y-5 animate-fade-in"
+      <MaterialCard
+        variant="elevated"
+        className="w-full max-w-sm mx-auto p-7 flex flex-col items-center text-center space-y-5 m3-surface-enter"
         aria-label={UI_STRINGS_MY.LOADING}
         role="status"
       >
-        <div className="w-16 h-16 rounded-[20px] bg-stone-100/90 border border-stone-200/70 flex items-center justify-center shadow-inner">
-          <IosSpinner size={32} className="text-stone-800" label={UI_STRINGS_MY.LOADING} />
+        <div className="w-14 h-14 rounded-2xl bg-[#f4f1ea] border border-[#1a1a1a]/10 flex items-center justify-center">
+          <MaterialCircularProgress size={30} className="text-[#b41e1e]" label={UI_STRINGS_MY.LOADING} />
         </div>
 
         <div className="space-y-1.5">
-          <p className="text-xs font-sans font-semibold text-blue-700 tracking-wide">
+          <p className="text-xs font-sans font-semibold text-[#b41e1e] tracking-wide uppercase">
             {MODE_TITLES.auth}
           </p>
-          <p className="text-sm font-sans font-semibold text-stone-900 leading-relaxed">
+          <p className="text-sm font-sans font-semibold text-[#1a1a1a] leading-relaxed">
             {currentStageText}
           </p>
         </div>
 
         <div className="w-full space-y-2">
-          <div className="w-full bg-stone-200/80 h-1.5 rounded-full overflow-hidden">
-            <div
-              className="bg-blue-600 h-full rounded-full transition-all duration-500 ease-out"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-          <p className="text-xs font-mono font-semibold text-stone-500 tabular-nums">
+          <MaterialLinearProgress value={progress} label="Authentication progress" />
+          <p className="text-xs font-mono font-semibold text-[#1a1a1a]/55 tabular-nums">
             {progress}%
           </p>
         </div>
-      </div>
+      </MaterialCard>
     );
   }
 
   return (
-    <div
-      className={`w-full mx-auto bg-white/90 backdrop-blur-2xl border border-stone-200/90 rounded-[24px] shadow-[0_12px_36px_rgba(28,25,23,0.06)] animate-fade-in ${
-        isCompactMode ? 'p-5 sm:p-6 space-y-4' : 'my-4 p-6 sm:p-8 max-w-2xl space-y-5'
+    <MaterialCard
+      variant="elevated"
+      className={`w-full mx-auto m3-surface-enter ${
+        isCompactMode ? 'p-5 sm:p-6 space-y-4' : 'p-6 sm:p-7 space-y-5'
       }`}
       aria-label={UI_STRINGS_MY.LOADING}
       role="status"
     >
-      {/* iOS HUD Header Row */}
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3.5 min-w-0">
           <ModeVisualIndicator mode={mode} />
           <div className="min-w-0 space-y-0.5">
-            <p className="text-xs font-sans font-semibold text-blue-700 truncate">
+            <p className="text-xs font-sans font-semibold text-[#b41e1e] truncate">
               {MODE_TITLES[mode]}
             </p>
-            <p className="text-xs sm:text-sm text-stone-900 font-sans font-semibold leading-snug">
+            <p className="text-xs sm:text-sm text-[#1a1a1a] font-sans font-semibold leading-snug">
               {currentStageText}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <IosSpinner size={18} className="text-blue-600" label="Processing" />
-          <span className="text-xs sm:text-sm font-mono font-bold text-stone-800 tabular-nums">
+          <MaterialCircularProgress size={18} className="text-[#b41e1e]" label="Processing" />
+          <span className="text-xs sm:text-sm font-mono font-bold text-[#1a1a1a] tabular-nums">
             {progress}%
           </span>
         </div>
       </div>
 
-      {/* Cupertino Thin Capsule Progress Bar */}
-      <div className="w-full bg-stone-200/80 h-1.5 rounded-full overflow-hidden">
-        <div
-          className="bg-blue-600 h-full rounded-full transition-all duration-500 ease-out"
-          style={{ width: `${progress}%` }}
-        />
-      </div>
+      <MaterialLinearProgress value={progress} label={MODE_TITLES[mode]} />
 
-      {/* Cupertino Segmented Step List */}
-      <div className="bg-stone-50/85 border border-stone-200/70 rounded-2xl divide-y divide-stone-200/70 overflow-hidden font-sans text-xs">
+      <div className="bg-[#f9f7f3] border border-[#1a1a1a]/10 rounded-[12px] divide-y divide-[#1a1a1a]/8 overflow-hidden font-sans text-xs">
         {currentStages.map((stage, idx) => {
           const isCompleted = idx < activeIndex;
           const isActive = idx === activeIndex;
@@ -235,19 +221,19 @@ const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({ mode = 'generate' }) =>
               key={idx}
               className={`px-3.5 py-2.5 flex items-center gap-3 transition-colors duration-300 ${
                 isCompleted
-                  ? 'text-emerald-800 bg-emerald-50/40 font-medium'
+                  ? 'text-emerald-800 bg-emerald-50/45 font-medium'
                   : isActive
-                    ? 'text-stone-950 bg-white font-semibold'
-                    : 'text-stone-400'
+                    ? 'text-[#1a1a1a] bg-white font-semibold'
+                    : 'text-[#1a1a1a]/45'
               }`}
             >
               <span className="w-5 h-5 flex items-center justify-center shrink-0">
                 {isCompleted ? (
-                  <IosCheckIcon className="w-4 h-4 text-emerald-600" />
+                  <MaterialIcon name="check_circle" size={16} filled className="text-emerald-700" />
                 ) : isActive ? (
-                  <IosSpinner size={15} className="text-blue-600" label="In progress" />
+                  <MaterialCircularProgress size={15} className="text-[#b41e1e]" label="In progress" />
                 ) : (
-                  <span className="w-2 h-2 rounded-full border border-stone-300 inline-block" />
+                  <span className="w-2 h-2 rounded-full border border-[#1a1a1a]/30 inline-block" />
                 )}
               </span>
               <span className="leading-relaxed flex-1">{stage.text}</span>
@@ -256,19 +242,18 @@ const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({ mode = 'generate' }) =>
         })}
       </div>
 
-      {/* iOS Shimmer Content Preview */}
       {!isCompactMode && (
         <div className="space-y-2.5 pt-1" aria-hidden="true">
-          <div className="ios-shimmer h-3.5 rounded-full w-3/4" />
-          <div className="ios-shimmer h-3 rounded-full w-full" />
-          <div className="ios-shimmer h-3 rounded-full w-5/6" />
+          <div className="m3-skeleton h-3.5 rounded-full w-3/4" />
+          <div className="m3-skeleton h-3 rounded-full w-full" />
+          <div className="m3-skeleton h-3 rounded-full w-5/6" />
         </div>
       )}
 
-      <p className="text-xs text-stone-500 text-center font-sans">
+      <p className="text-xs text-[#1a1a1a]/55 text-center font-sans">
         အပြည့်အစုံဆောင်ရွက်ပြီးစီးသည်အထိ ခေတ္တစောင့်ဆိုင်းပေးပါ။
       </p>
-    </div>
+    </MaterialCard>
   );
 };
 

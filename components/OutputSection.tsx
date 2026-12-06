@@ -1,15 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Download,
-  CheckCheck,
-  Tags,
-  Lightbulb,
-  Heading,
-  ListChecks,
-  ChevronDown,
-  ChevronUp,
-} from 'lucide-react';
-import {
   GenerationMetadata,
   GroundingChunk,
   ModelFailoverInfo,
@@ -24,8 +14,9 @@ import ScriptDisplay from './ScriptDisplay';
 import LoadingSpinner from './LoadingSpinner';
 import ProofreadDiffView from './ProofreadDiffView';
 import CopyButton from './CopyButton';
-import { IosSpinner, IosBroadcastIndicator } from './IosSpinner';
 import MaterialIcon from './MaterialIcon';
+import { MaterialButton, MaterialCard } from './MaterialUI';
+import { MaterialBroadcastIndicator } from './MaterialProgress';
 
 interface OutputSectionProps {
   outputLanguage?: OutputLanguageMode;
@@ -47,6 +38,13 @@ interface OutputSectionProps {
   generationMetadata?: GenerationMetadata | null;
   proofreadScriptContent: string | null;
   extractedKeywords: string[] | null;
+  isScriptEdited?: boolean;
+  canUndoEdit?: boolean;
+  canRedoEdit?: boolean;
+  onUpdateScript?: (nextScript: string) => void;
+  onUndoEdit?: () => void;
+  onRedoEdit?: () => void;
+  onResetScript?: () => void;
   onDownloadFile: (content: string | null, baseFileName: string, ext: 'txt') => void;
   onProofreadScript: () => void;
   onExtractKeywords: () => void;
@@ -77,6 +75,13 @@ const OutputSection: React.FC<OutputSectionProps> = ({
   generationMetadata,
   proofreadScriptContent,
   extractedKeywords,
+  isScriptEdited,
+  canUndoEdit,
+  canRedoEdit,
+  onUpdateScript,
+  onUndoEdit,
+  onRedoEdit,
+  onResetScript,
   onDownloadFile,
   onProofreadScript,
   onExtractKeywords,
@@ -125,13 +130,13 @@ const OutputSection: React.FC<OutputSectionProps> = ({
     : '';
 
   return (
-    <section aria-label="Generated Output" className="w-full space-y-6">
+    <section aria-label="Generated Output" className="m3-pane-container w-full space-y-5">
       {isLoading && <LoadingSpinner mode="generate" />}
 
       {!isLoading && (
         <>
           {intermediateTranslation && (
-            <div className="p-5 sm:p-6 bg-white border border-[#1a1a1a]/12 rounded-[4px] space-y-3">
+            <MaterialCard className="p-5 sm:p-6 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#1a1a1a]/12">
                 <div className="space-y-0.5 min-w-0">
                   <h2 className="font-serif text-xl font-bold text-[#1a1a1a]">
@@ -141,10 +146,13 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                   </h2>
                   {translationEngineInfo?.engineLabel && (
                     <p className="text-xs text-[#1a1a1a]/65 font-sans">
-                      Engine: <span className="font-semibold text-[#1a1a1a]">{translationEngineInfo.engineLabel}</span>
+                      Engine:{' '}
+                      <span className="font-semibold text-[#1a1a1a]">
+                        {translationEngineInfo.engineLabel}
+                      </span>
                       {translationEngineInfo.switched && (
                         <>
-                          <span aria-hidden="true" className="mx-1.5 text-stone-300">
+                          <span aria-hidden="true" className="mx-1.5 text-[#1a1a1a]/25">
                             ·
                           </span>
                           <span className="text-amber-700 font-medium">Auto-Failover</span>
@@ -173,11 +181,11 @@ const OutputSection: React.FC<OutputSectionProps> = ({
               >
                 {intermediateTranslation}
               </div>
-            </div>
+            </MaterialCard>
           )}
 
-          {/* Main Script / News Post Body Display */}
-          <div className="bg-white rounded-[4px] border border-[#1a1a1a]/12 p-5 sm:p-8">
+          {/* Main Script / News Post Body Display + Inline Editor */}
+          <MaterialCard className="p-5 sm:p-7">
             {generatedScript ? (
               <ScriptDisplay
                 outputLanguage={outputLanguage}
@@ -189,31 +197,46 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                 modelInfo={modelInfo}
                 translationEngineInfo={translationEngineInfo}
                 generationMetadata={generationMetadata}
+                isScriptEdited={isScriptEdited}
+                canUndoEdit={canUndoEdit}
+                canRedoEdit={canRedoEdit}
+                onUpdateScript={onUpdateScript}
+                onUndoEdit={onUndoEdit}
+                onRedoEdit={onRedoEdit}
+                onResetScript={onResetScript}
                 onNotify={onNotify}
               />
             ) : (
-              <div className="py-12 text-center text-[#1a1a1a]/55 font-sans text-sm leading-relaxed max-w-md mx-auto">
-                {UI_STRINGS_MY.NO_SCRIPT_YET}
+              <div className="py-12 px-4 text-center space-y-3 max-w-md mx-auto">
+                <div className="w-12 h-12 mx-auto rounded-2xl bg-[#f4f1ea] border border-[#1a1a1a]/10 flex items-center justify-center text-[#b41e1e]">
+                  <MaterialIcon name="edit_square" size={24} />
+                </div>
+                <p className="text-[#1a1a1a]/75 font-sans text-sm leading-relaxed">
+                  {UI_STRINGS_MY.NO_SCRIPT_YET}
+                </p>
+                <p className="text-xs text-[#1a1a1a]/50 font-sans">
+                  Once generated, switch to Edit Mode anytime to refine copy with Undo &amp; Reset.
+                </p>
               </div>
             )}
-          </div>
+          </MaterialCard>
 
           {/* SEO News Title Generator Output */}
           {(titlesResult || isGeneratingTitles) && (
-            <div className="bg-white border border-[#1a1a1a]/12 rounded-[4px] p-5 sm:p-8 space-y-4">
+            <MaterialCard className="p-5 sm:p-7 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#1a1a1a]/12 pb-4">
                 <div className="space-y-0.5">
                   <h2 className="font-serif text-xl font-bold text-[#1a1a1a] flex items-center gap-2">
-                    <Heading className="w-5 h-5 text-[#b41e1e] shrink-0" />
+                    <MaterialIcon name="title" size={20} className="text-[#b41e1e] shrink-0" />
                     <span>SEO News Title Generator (Mizzima Headlines)</span>
                   </h2>
                   {titlesResult?.primaryKeyword && (
-                    <p className="text-xs text-stone-600 font-sans">
+                    <p className="text-xs text-[#1a1a1a]/70 font-sans">
                       Primary SEO Keyword:{' '}
-                      <strong className="text-stone-900">{titlesResult.primaryKeyword}</strong>
+                      <strong className="text-[#1a1a1a]">{titlesResult.primaryKeyword}</strong>
                       {titlesResult.hashtags?.length > 0 && (
                         <>
-                          <span aria-hidden="true" className="mx-2 text-stone-300">
+                          <span aria-hidden="true" className="mx-2 text-[#1a1a1a]/25">
                             ·
                           </span>
                           <span className="text-blue-700 font-medium">
@@ -244,24 +267,24 @@ const OutputSection: React.FC<OutputSectionProps> = ({
               {isGeneratingTitles ? (
                 <LoadingSpinner mode="titles" />
               ) : (
-                <div className="divide-y divide-stone-200 border border-stone-200 rounded-xl overflow-hidden">
+                <div className="divide-y divide-[#1a1a1a]/10 border border-[#1a1a1a]/12 rounded-[12px] overflow-hidden">
                   {titlesResult?.titles.map((item, idx) => (
                     <div
                       key={idx}
-                      className="p-4 bg-white hover:bg-stone-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors"
+                      className="p-4 bg-white hover:bg-[#f9f7f3] flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors"
                     >
                       <div className="space-y-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 font-sans">
-                          <span className="font-mono font-semibold tabular-nums text-stone-700">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[#1a1a1a]/60 font-sans">
+                          <span className="font-mono font-semibold tabular-nums text-[#1a1a1a]">
                             0{idx + 1}.
                           </span>
                           <span className="font-semibold text-blue-800">{item.angle}</span>
-                          <span aria-hidden="true" className="text-stone-300">
+                          <span aria-hidden="true" className="text-[#1a1a1a]/25">
                             ·
                           </span>
                           <span>{item.seoFocus}</span>
                         </div>
-                        <p className="font-serif text-sm sm:text-base font-bold text-stone-950 leading-snug">
+                        <p className="font-serif text-sm sm:text-base font-bold text-[#1a1a1a] leading-snug">
                           {item.title}
                         </p>
                       </div>
@@ -269,7 +292,7 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                       <CopyButton
                         textToCopy={item.title}
                         label="Copy"
-                        copiedLabel="ကူးယူပြီး"
+                        copiedLabel="Copied"
                         toastMessage={`ခေါင်းစဉ် (0${idx + 1}) ကို Clipboard သို့ ကူးယူပြီးပါပြီ။`}
                         onNotify={onNotify}
                         variant="subtle"
@@ -279,16 +302,16 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                   ))}
                 </div>
               )}
-            </div>
+            </MaterialCard>
           )}
 
           {/* SEO News Bulletins Generator Output */}
           {(bulletinsResult || isGeneratingBulletins) && (
-            <div className="bg-white border border-[#1a1a1a]/12 rounded-[4px] p-5 sm:p-8 space-y-4">
+            <MaterialCard className="p-5 sm:p-7 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#1a1a1a]/12 pb-4">
                 <div className="space-y-0.5">
                   <h2 className="font-serif text-xl font-bold text-[#1a1a1a] flex items-center gap-2">
-                    <ListChecks className="w-5 h-5 text-[#b41e1e] shrink-0" />
+                    <MaterialIcon name="checklist" size={20} className="text-[#b41e1e] shrink-0" />
                     <span>SEO News Bulletins Generator</span>
                   </h2>
                   {bulletinsResult?.hashtags && bulletinsResult.hashtags.length > 0 && (
@@ -320,14 +343,14 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                 bulletinsResult && (
                   <div className="space-y-4">
                     {bulletinsResult.tickerLine && (
-                      <div className="p-3.5 bg-stone-50 border border-stone-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="p-3.5 bg-[#f9f7f3] border border-[#1a1a1a]/12 rounded-[12px] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="flex items-start gap-2.5 min-w-0">
                           <span className="mt-0.5">
-                            <IosBroadcastIndicator active />
+                            <MaterialBroadcastIndicator active />
                           </span>
                           <div className="space-y-0.5 text-xs sm:text-sm font-sans min-w-0">
-                            <span className="font-bold text-stone-900">Broadcast Ticker: </span>
-                            <span className="text-stone-800">{bulletinsResult.tickerLine}</span>
+                            <span className="font-bold text-[#1a1a1a]">Broadcast Ticker: </span>
+                            <span className="text-[#1a1a1a]/85">{bulletinsResult.tickerLine}</span>
                           </div>
                         </div>
                         <CopyButton
@@ -346,7 +369,7 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                       {bulletinsResult.bulletins.map((item, idx) => (
                         <div
                           key={idx}
-                          className="p-4 bg-stone-50/70 border border-stone-200 rounded-xl space-y-2 flex flex-col justify-between"
+                          className="p-4 bg-[#f9f7f3] border border-[#1a1a1a]/12 rounded-[12px] space-y-2 flex flex-col justify-between"
                         >
                           <div className="space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
@@ -356,16 +379,16 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                               <CopyButton
                                 textToCopy={`${item.headline}\n${item.summary}`}
                                 label="Copy"
-                                copiedLabel="ကူးယူပြီး"
+                                copiedLabel="Copied"
                                 toastMessage={`Bulletin (0${idx + 1}) ကို Clipboard သို့ ကူးယူပြီးပါပြီ။`}
                                 onNotify={onNotify}
                                 variant="inline"
                               />
                             </div>
-                            <h3 className="font-serif text-sm font-bold text-stone-950 leading-snug">
+                            <h3 className="font-serif text-sm font-bold text-[#1a1a1a] leading-snug">
                               {item.headline}
                             </h3>
-                            <p className="myanmar-prose text-xs sm:text-sm text-stone-700 leading-relaxed">
+                            <p className="myanmar-prose text-xs sm:text-sm text-[#1a1a1a]/80 leading-relaxed">
                               {item.summary}
                             </p>
                           </div>
@@ -375,15 +398,17 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                   </div>
                 )
               )}
-            </div>
+            </MaterialCard>
           )}
 
           {/* Post-Generation Actions */}
           {generatedScript && (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <button
-                  type="button"
+              <div className="m3-post-actions-grid">
+                <MaterialButton
+                  variant="outlined"
+                  size="lg"
+                  icon="download"
                   onClick={() =>
                     onDownloadFile(
                       generatedScript,
@@ -391,51 +416,45 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                       'txt'
                     )
                   }
-                  className="md2-btn md2-btn-outlined min-h-[46px] bg-white hover:bg-stone-50 text-[#1a1a1a] font-semibold py-2.5 px-4 rounded-[4px] border border-[#1a1a1a]/15 transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
                 >
-                  <MaterialIcon name="download" size={18} className="text-[#1a1a1a]/70" />
                   <span>Download (.txt)</span>
-                </button>
+                </MaterialButton>
 
-                <button
-                  type="button"
+                <MaterialButton
+                  variant="outlined"
+                  size="lg"
+                  icon="title"
+                  iconClassName="text-[#b41e1e]"
+                  loading={isGeneratingTitles}
+                  loadingLabel="Generating titles"
+                  disabled={isLoading}
                   onClick={onGenerateTitlesFromScript}
-                  disabled={isGeneratingTitles || isLoading}
-                  className="md2-btn md2-btn-outlined min-h-[46px] bg-white hover:bg-stone-50 disabled:opacity-50 text-[#1a1a1a] font-semibold py-2.5 px-4 rounded-[4px] border border-[#1a1a1a]/15 transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
                 >
-                  {isGeneratingTitles ? (
-                    <IosSpinner size={16} className="text-[#b41e1e]" label="Generating titles" />
-                  ) : (
-                    <MaterialIcon name="title" size={18} className="text-[#b41e1e]" />
-                  )}
                   <span>{isGeneratingTitles ? 'Generating...' : 'Generate Titles'}</span>
-                </button>
+                </MaterialButton>
 
-                <button
-                  type="button"
+                <MaterialButton
+                  variant="outlined"
+                  size="lg"
+                  icon="checklist"
+                  iconClassName="text-emerald-700"
+                  loading={isGeneratingBulletins}
+                  loadingLabel="Generating bulletins"
+                  disabled={isLoading}
                   onClick={onGenerateBulletinsFromScript}
-                  disabled={isGeneratingBulletins || isLoading}
-                  className="md2-btn md2-btn-outlined min-h-[46px] bg-white hover:bg-stone-50 disabled:opacity-50 text-[#1a1a1a] font-semibold py-2.5 px-4 rounded-[4px] border border-[#1a1a1a]/15 transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2"
                 >
-                  {isGeneratingBulletins ? (
-                    <IosSpinner size={16} className="text-emerald-700" label="Generating bulletins" />
-                  ) : (
-                    <MaterialIcon name="checklist" size={18} className="text-emerald-700" />
-                  )}
                   <span>{isGeneratingBulletins ? 'Generating...' : 'Generate Bulletins'}</span>
-                </button>
+                </MaterialButton>
 
-                <button
-                  type="button"
+                <MaterialButton
+                  variant="filled"
+                  size="lg"
+                  icon="spellcheck"
+                  loading={isProofreading}
+                  loadingLabel="Proofreading"
+                  disabled={isLoading}
                   onClick={onProofreadScript}
-                  disabled={isProofreading || isLoading}
-                  className="md2-btn md2-btn-contained min-h-[46px] bg-[#1a1a1a] hover:bg-[#b41e1e] disabled:bg-stone-200 disabled:text-stone-400 text-white font-semibold py-2.5 px-4 rounded-[4px] transition-colors text-xs sm:text-sm font-sans cursor-pointer flex items-center justify-center gap-2 shadow-xs"
                 >
-                  {isProofreading ? (
-                    <IosSpinner size={16} className="text-white" label="Proofreading" />
-                  ) : (
-                    <MaterialIcon name="spellcheck" size={18} />
-                  )}
                   <span>
                     {isProofreading
                       ? 'Proofreading...'
@@ -443,65 +462,66 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                         ? UI_STRINGS_MY.ENGLISH_COPYEDIT_BUTTON_TEXT
                         : UI_STRINGS_MY.PROOFREAD_BUTTON_TEXT}
                   </span>
-                </button>
+                </MaterialButton>
               </div>
 
               <div className="flex flex-col items-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowTips((prev) => !prev)}
+                <MaterialButton
+                  variant="text"
+                  size="sm"
+                  icon="lightbulb"
+                  iconClassName="text-amber-600"
                   aria-expanded={showTips}
-                  className="text-xs text-stone-600 hover:text-stone-900 font-sans font-medium cursor-pointer inline-flex items-center gap-1 py-1"
+                  onClick={() => setShowTips((prev) => !prev)}
                 >
-                  <MaterialIcon name="lightbulb" size={16} className="text-amber-600" />
                   <span>Tips</span>
                   <MaterialIcon name={showTips ? 'expand_less' : 'expand_more'} size={16} />
-                </button>
+                </MaterialButton>
 
                 {showTips && (
-                  <div className="w-full p-3 bg-stone-50 border border-stone-200 rounded-[4px] flex flex-wrap items-center justify-end gap-3 animate-fade-in">
-                    <button
-                      type="button"
+                  <div className="w-full p-3 bg-[#f9f7f3] border border-[#1a1a1a]/12 rounded-[12px] flex flex-wrap items-center justify-end gap-3 m3-surface-enter">
+                    <MaterialButton
+                      variant="outlined"
+                      size="sm"
+                      icon="spellcheck"
+                      iconClassName="text-blue-600"
                       onClick={onOpenProofreadTips}
-                      className="text-xs text-blue-700 hover:text-blue-800 hover:underline font-sans font-medium cursor-pointer inline-flex items-center gap-1.5 py-1"
                     >
-                      <MaterialIcon name="spellcheck" size={16} className="text-blue-600" />
                       <span>Proofreading Guide</span>
-                    </button>
-                    <button
-                      type="button"
+                    </MaterialButton>
+                    <MaterialButton
+                      variant="outlined"
+                      size="sm"
+                      icon="trending_up"
+                      iconClassName="text-blue-600"
                       onClick={onOpenSeoTips}
-                      className="text-xs text-blue-700 hover:text-blue-800 hover:underline font-sans font-semibold cursor-pointer inline-flex items-center gap-1.5 py-1"
                     >
-                      <MaterialIcon name="trending_up" size={16} className="text-blue-600" />
                       <span>SEO Guide</span>
-                    </button>
+                    </MaterialButton>
                   </div>
                 )}
               </div>
 
-              <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+              <MaterialCard className="p-5 sm:p-6 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <h2 className="font-serif text-lg font-bold text-stone-900 flex items-center gap-2">
-                    <Tags className="w-4 h-4 text-blue-700 shrink-0" />
+                  <h2 className="font-serif text-lg font-bold text-[#1a1a1a] flex items-center gap-2">
+                    <MaterialIcon name="sell" size={18} className="text-blue-700 shrink-0" />
                     <span>သတင်း၏ အဓိက Keyword များ</span>
                   </h2>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
+                  <MaterialButton
+                    variant="tonal"
+                    size="md"
+                    icon="tag"
+                    loading={isExtractingKeywords}
+                    loadingLabel="Extracting keywords"
+                    disabled={isLoading || isProofreading}
                     onClick={onExtractKeywords}
-                    disabled={isLoading || isProofreading || isExtractingKeywords}
-                    className="md2-btn md2-btn-outlined min-h-[40px] bg-stone-100 hover:bg-stone-200 disabled:opacity-50 text-stone-800 text-xs font-semibold py-2 px-4 rounded-[4px] border border-stone-300 font-sans cursor-pointer transition-colors inline-flex items-center justify-center gap-2"
                   >
-                    {isExtractingKeywords ? (
-                      <IosSpinner size={14} className="text-stone-700" label="Extracting keywords" />
-                    ) : (
-                      <MaterialIcon name="tag" size={16} />
-                    )}
                     <span>{isExtractingKeywords ? 'Extracting...' : 'Extract Keywords'}</span>
-                  </button>
+                  </MaterialButton>
 
                   {extractedKeywords && extractedKeywords.length > 0 && !isExtractingKeywords && (
                     <CopyButton
@@ -520,12 +540,12 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                 {extractedKeywords && !isExtractingKeywords && (
                   <div>
                     {extractedKeywords.length > 0 ? (
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-stone-700 font-sans">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-[#1a1a1a]/80 font-sans">
                         {extractedKeywords.map((keyword, index) => (
                           <React.Fragment key={index}>
                             <span className="font-medium text-blue-800">#{keyword}</span>
                             {index < extractedKeywords.length - 1 && (
-                              <span aria-hidden="true" className="text-stone-300">
+                              <span aria-hidden="true" className="text-[#1a1a1a]/25">
                                 ·
                               </span>
                             )}
@@ -533,20 +553,20 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                         ))}
                       </div>
                     ) : (
-                      <p className="text-xs text-stone-500 font-sans">
+                      <p className="text-xs text-[#1a1a1a]/55 font-sans">
                         Keyword စကားလုံး ရှာမတွေ့ပါ။
                       </p>
                     )}
                   </div>
                 )}
-              </div>
+              </MaterialCard>
             </>
           )}
 
           {isProofreading && <LoadingSpinner mode="proofread" />}
 
           {!isProofreading && proofreadScriptContent && generatedScript && (
-            <div className="bg-white border border-stone-200 p-5 sm:p-8 rounded-2xl shadow-xs space-y-6 animate-fade-in">
+            <MaterialCard className="p-5 sm:p-7 space-y-6 m3-surface-enter">
               <ProofreadDiffView
                 originalScript={generatedScript}
                 proofreadScript={proofreadScriptContent}
@@ -555,14 +575,17 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                 <CopyButton
                   textToCopy={proofreadScriptContent}
                   label="ပြင်ဆင်ပြီးစာသား ကူးယူရန်"
-                  copiedLabel="ကူးယူပြီး"
+                  copiedLabel="Copied"
                   toastMessage="ပြင်ဆင်ပြီးစာသားကို Clipboard သို့ ကူးယူပြီးပါပြီ။"
                   onNotify={onNotify}
                   variant="subtle"
-                  className="min-h-[48px] px-6 py-3 text-sm"
+                  className="min-h-[46px] px-6 py-3 text-sm"
                 />
-                <button
-                  type="button"
+                <MaterialButton
+                  variant="primary"
+                  size="lg"
+                  icon="download"
+                  className="bg-emerald-700 hover:bg-emerald-800"
                   onClick={() =>
                     onDownloadFile(
                       proofreadScriptContent,
@@ -572,13 +595,11 @@ const OutputSection: React.FC<OutputSectionProps> = ({
                       'txt'
                     )
                   }
-                  className="ios-pressable min-h-[48px] bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-3 px-8 rounded-xl shadow-xs font-sans text-sm cursor-pointer transition-colors inline-flex items-center gap-2"
                 >
-                  <Download className="w-4 h-4 shrink-0" />
                   <span>ပြင်ဆင်ပြီးစာသား သိမ်းဆည်းရန်</span>
-                </button>
+                </MaterialButton>
               </div>
-            </div>
+            </MaterialCard>
           )}
         </>
       )}

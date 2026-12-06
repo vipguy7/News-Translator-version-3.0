@@ -92,6 +92,9 @@ export function useNewsGeneration({
   const [copiedTextInput, setCopiedTextInput] = useState<string>('');
 
   const [generatedScript, setGeneratedScript] = useState<string | null>(null);
+  const [originalGeneratedScript, setOriginalGeneratedScript] = useState<string | null>(null);
+  const [editPast, setEditPast] = useState<string[]>([]);
+  const [editFuture, setEditFuture] = useState<string[]>([]);
   const [intermediateTranslation, setIntermediateTranslation] = useState<string | null>(null);
   const [groundingSources, setGroundingSources] = useState<GroundingChunk[] | null>(null);
   const [proofreadScriptContent, setProofreadScriptContent] = useState<string | null>(null);
@@ -170,6 +173,9 @@ export function useNewsGeneration({
 
   const resetOutputs = useCallback((keepError: boolean = false) => {
     setGeneratedScript(null);
+    setOriginalGeneratedScript(null);
+    setEditPast([]);
+    setEditFuture([]);
     setIntermediateTranslation(null);
     setGroundingSources(null);
     setProofreadScriptContent(null);
@@ -308,6 +314,9 @@ export function useNewsGeneration({
           selectedInputMode === InputMode.URL && urlInput.trim() ? urlInput.trim() : null;
 
         setGeneratedScript(response.script);
+        setOriginalGeneratedScript(response.script);
+        setEditPast([]);
+        setEditFuture([]);
         setIntermediateTranslation(response.intermediateTranslation || null);
         setGroundingSources(response.sources || null);
         setWasServedFromCache(!!response.fromCache);
@@ -400,7 +409,11 @@ export function useNewsGeneration({
         setError(`${UI_STRINGS_MY.ERROR_GENERATING_SCRIPT} (သက်ဆိုင်ရာ အကြောင်းအရာ ပြန်လည်မရရှိပါ)`);
       }
     } catch (e: any) {
-      console.error('Generation error:', e);
+      if (e?.code === 'URL_FETCH_BLOCKED') {
+        console.warn('URL scrape blocked by remote site:', e.message);
+      } else {
+        console.error('Generation error:', e);
+      }
       setError(e.message || UI_STRINGS_MY.ERROR_GENERATING_SCRIPT);
       setGeneratedScript(null);
       setIntermediateTranslation(null);
@@ -454,7 +467,11 @@ export function useNewsGeneration({
         notify('SEO News Titles (ခေါင်းစဉ် ၅ မျိုး) ထုတ်ယူပြီးပါပြီ။', 'success');
         refreshModelPoolHealth();
       } catch (e: any) {
-        console.error('Title generation error:', e);
+        if (e?.code === 'URL_FETCH_BLOCKED') {
+          console.warn('URL scrape blocked during title generation:', e.message);
+        } else {
+          console.error('Title generation error:', e);
+        }
         setError(e.message || 'SEO ခေါင်းစဉ်များ ထုတ်ယူရာတွင် အမှားအယွင်းရှိပါသည်။');
         refreshModelPoolHealth();
       } finally {
@@ -503,7 +520,11 @@ export function useNewsGeneration({
         notify('SEO News Bulletins များ ထုတ်ယူပြီးပါပြီ။', 'success');
         refreshModelPoolHealth();
       } catch (e: any) {
-        console.error('Bulletins generation error:', e);
+        if (e?.code === 'URL_FETCH_BLOCKED') {
+          console.warn('URL scrape blocked during bulletins generation:', e.message);
+        } else {
+          console.error('Bulletins generation error:', e);
+        }
         setError(e.message || 'SEO သတင်းအနှစ်ချုပ်များ ထုတ်ယူရာတွင် အမှားအယွင်းရှိပါသည်။');
         refreshModelPoolHealth();
       } finally {
@@ -612,6 +633,9 @@ export function useNewsGeneration({
       setError(null);
       setCurrentHistoryId(item.id);
       setGeneratedScript(item.script);
+      setOriginalGeneratedScript(item.script);
+      setEditPast([]);
+      setEditFuture([]);
       setIntermediateTranslation(item.intermediateTranslation || null);
       setGroundingSources(item.groundingSources || null);
       setProofreadScriptContent(item.proofreadScriptContent || null);
@@ -643,6 +667,71 @@ export function useNewsGeneration({
       notify('ယခင်ထုတ်လုပ်ထားသော သတင်းမူကြမ်းကို သတင်းခန်းသို့ ပြန်လည်ဆွဲယူလိုက်ပါပြီ။', 'success');
     },
     [notify]
+  );
+
+  const handleUpdateGeneratedScript = useCallback(
+    (nextScript: string) => {
+      if (generatedScript === null || nextScript === generatedScript) return;
+      setEditPast((prev) => [...prev.slice(-79), generatedScript]);
+      setEditFuture([]);
+      setGeneratedScript(nextScript);
+      if (currentHistoryId) {
+        updateGenerationHistoryItem(currentHistoryId, {
+          script: nextScript,
+          headlineOrSnippet: extractHeadlineOrSnippet(nextScript),
+        });
+      }
+    },
+    [generatedScript, currentHistoryId]
+  );
+
+  const handleUndoScriptEdit = useCallback(() => {
+    if (editPast.length === 0 || generatedScript === null) return;
+    const previousScript = editPast[editPast.length - 1];
+    setEditPast((prev) => prev.slice(0, -1));
+    setEditFuture((prev) => [generatedScript, ...prev.slice(0, 79)]);
+    setGeneratedScript(previousScript);
+    if (currentHistoryId) {
+      updateGenerationHistoryItem(currentHistoryId, {
+        script: previousScript,
+        headlineOrSnippet: extractHeadlineOrSnippet(previousScript),
+      });
+    }
+  }, [editPast, generatedScript, currentHistoryId]);
+
+  const handleRedoScriptEdit = useCallback(() => {
+    if (editFuture.length === 0 || generatedScript === null) return;
+    const nextScript = editFuture[0];
+    setEditFuture((prev) => prev.slice(1));
+    setEditPast((prev) => [...prev.slice(-79), generatedScript]);
+    setGeneratedScript(nextScript);
+    if (currentHistoryId) {
+      updateGenerationHistoryItem(currentHistoryId, {
+        script: nextScript,
+        headlineOrSnippet: extractHeadlineOrSnippet(nextScript),
+      });
+    }
+  }, [editFuture, generatedScript, currentHistoryId]);
+
+  const handleResetScriptToOriginal = useCallback(() => {
+    if (originalGeneratedScript === null || generatedScript === null) return;
+    if (generatedScript === originalGeneratedScript) return;
+    setEditPast((prev) => [...prev.slice(-79), generatedScript]);
+    setEditFuture([]);
+    setGeneratedScript(originalGeneratedScript);
+    if (currentHistoryId) {
+      updateGenerationHistoryItem(currentHistoryId, {
+        script: originalGeneratedScript,
+        headlineOrSnippet: extractHeadlineOrSnippet(originalGeneratedScript),
+      });
+    }
+    notify('Restored original AI-generated script.', 'info');
+  }, [originalGeneratedScript, generatedScript, currentHistoryId, notify]);
+
+  const isScriptEdited = Boolean(
+    generatedScript !== null &&
+      originalGeneratedScript !== null &&
+      generatedScript !== originalGeneratedScript
   );
 
   const handleClearCache = useCallback(() => {
@@ -773,6 +862,10 @@ export function useNewsGeneration({
     urlInput,
     copiedTextInput,
     generatedScript,
+    originalGeneratedScript,
+    isScriptEdited,
+    canUndoEdit: editPast.length > 0,
+    canRedoEdit: editFuture.length > 0,
     intermediateTranslation,
     groundingSources,
     proofreadScriptContent,
@@ -821,6 +914,10 @@ export function useNewsGeneration({
     getButtonText,
     downloadFile,
     handleLoadHistoryItem,
+    handleUpdateGeneratedScript,
+    handleUndoScriptEdit,
+    handleRedoScriptEdit,
+    handleResetScriptToOriginal,
     currentHistoryId,
   };
 }

@@ -310,7 +310,7 @@ const sanitizeParamsForModel = (
 export async function generateContentWithAutoFailover(
   ai: GoogleGenAI,
   params: Omit<GenerateContentParameters, 'model'>,
-  options?: { preferredModel?: string }
+  options?: { preferredModel?: string; preserveTools?: boolean }
 ): Promise<{
   response: GenerateContentResponse;
   modelInfo: ModelFailoverInfo;
@@ -361,15 +361,16 @@ export async function generateContentWithAutoFailover(
 
       // If config incompatibility (e.g., thinkingConfig or googleSearch rejected by a fallback model), retry same model without optional extras once
       const lowerMsg = classified.message.toLowerCase();
+      const canStripTools = !options?.preserveTools && (lowerMsg.includes('googlesearch') || lowerMsg.includes('tool'));
       if (
         !classified.shouldFailover &&
-        (lowerMsg.includes('thinking') || lowerMsg.includes('googlesearch') || lowerMsg.includes('tool'))
+        (lowerMsg.includes('thinking') || canStripTools)
       ) {
         try {
           const strippedConfig = requestParams.config ? { ...requestParams.config } : undefined;
           if (strippedConfig) {
             delete (strippedConfig as Record<string, unknown>).thinkingConfig;
-            if (lowerMsg.includes('googlesearch') || lowerMsg.includes('tool')) {
+            if (canStripTools) {
               delete (strippedConfig as Record<string, unknown>).tools;
             }
           }

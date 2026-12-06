@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useDeferredValue } from 'react';
 import MaterialIcon from './MaterialIcon';
+import { MaterialButton, MaterialCard } from './MaterialUI';
 import { GeneratedHistoryItem, OutputLanguageMode, ScriptType } from '../types';
 import {
   getGenerationHistory,
@@ -7,7 +8,6 @@ import {
   clearGenerationHistory,
   HISTORY_CHANGE_EVENT,
   HISTORY_MAX_ITEMS,
-  HISTORY_TTL_MS,
 } from '../services/historyService';
 
 interface GenerationHistoryViewerProps {
@@ -56,6 +56,7 @@ export const GenerationHistoryViewer: React.FC<GenerationHistoryViewerProps> = (
 }) => {
   const [historyItems, setHistoryItems] = useState<GeneratedHistoryItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearch = useDeferredValue(searchQuery);
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<'all' | ScriptType>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -74,7 +75,6 @@ export const GenerationHistoryViewer: React.FC<GenerationHistoryViewerProps> = (
     };
 
     window.addEventListener(HISTORY_CHANGE_EVENT, handleHistoryChange);
-    // Periodically re-check TTL every 60 seconds
     const interval = window.setInterval(loadHistory, 60000);
 
     return () => {
@@ -108,7 +108,7 @@ export const GenerationHistoryViewer: React.FC<GenerationHistoryViewerProps> = (
         setCopiedId(item.id);
         notify('သတင်းမူကြမ်းကို Clipboard သို့ ကူးယူပြီးပါပြီ။', 'success');
         window.setTimeout(() => setCopiedId(null), 2500);
-      } catch (err) {
+      } catch {
         notify('ကူးယူရာတွင် အဆင်မပြေဖြစ်သွားပါသည်', 'error');
       }
     },
@@ -120,8 +120,8 @@ export const GenerationHistoryViewer: React.FC<GenerationHistoryViewerProps> = (
       if (selectedTypeFilter !== 'all' && item.contentType !== selectedTypeFilter) {
         return false;
       }
-      if (!searchQuery.trim()) return true;
-      const q = searchQuery.toLowerCase();
+      if (!deferredSearch.trim()) return true;
+      const q = deferredSearch.toLowerCase();
       const matchHeadline = item.headlineOrSnippet.toLowerCase().includes(q);
       const matchScript = item.script.toLowerCase().includes(q);
       const matchCategory = item.category?.toLowerCase().includes(q);
@@ -131,20 +131,19 @@ export const GenerationHistoryViewer: React.FC<GenerationHistoryViewerProps> = (
       );
       return matchHeadline || matchScript || matchCategory || matchSource || matchTitle;
     });
-  }, [historyItems, selectedTypeFilter, searchQuery]);
+  }, [historyItems, selectedTypeFilter, deferredSearch]);
 
   return (
-    <section className="space-y-6 animate-fade-in font-sans">
-      {/* Header bar */}
-      <div className="bg-[#f7f5f0] border border-[#1a1a1a]/15 p-6 rounded-[2px] shadow-xs">
+    <section className="space-y-6 font-sans">
+      <MaterialCard variant="tonal" className="p-5 sm:p-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-3">
               <span className="text-xs font-mono font-bold tracking-wider uppercase text-[#b41e1e]">
                 Editorial Archive · Local Storage
               </span>
-              <span className="text-xs text-[#1a1a1a]/40">·</span>
-              <span className="text-xs font-mono text-[#1a1a1a]/60 tabular-nums">
+              <span className="text-xs text-[#1a1a1a]/35">·</span>
+              <span className="text-xs font-mono text-[#1a1a1a]/65 tabular-nums">
                 {historyItems.length} / {HISTORY_MAX_ITEMS} ခု သိမ်းဆည်းထားသည်
               </span>
             </div>
@@ -162,63 +161,60 @@ export const GenerationHistoryViewer: React.FC<GenerationHistoryViewerProps> = (
             {historyItems.length > 0 && (
               <>
                 {confirmClearAll ? (
-                  <div className="flex items-center gap-2 bg-red-50 border border-red-200 px-3 py-1.5 rounded-[4px]">
+                  <div className="flex items-center gap-2 bg-red-50 border border-red-200 px-3 py-1.5 rounded-[12px]">
                     <span className="text-xs text-red-700 font-medium">Are you sure?</span>
-                    <button
-                      type="button"
+                    <MaterialButton
+                      variant="primary"
+                      size="sm"
                       onClick={handleClearAll}
-                      className="md2-btn min-h-[32px] text-xs font-semibold text-white bg-red-700 hover:bg-red-800 px-3 py-1 rounded-[4px] cursor-pointer"
                     >
-                      Confirm Clear
-                    </button>
-                    <button
-                      type="button"
+                      <span>Confirm Clear</span>
+                    </MaterialButton>
+                    <MaterialButton
+                      variant="outlined"
+                      size="sm"
                       onClick={() => setConfirmClearAll(false)}
-                      className="md2-btn md2-btn-outlined min-h-[32px] text-xs text-[#1a1a1a]/70 hover:text-[#1a1a1a] px-2 py-1 cursor-pointer"
                     >
-                      Cancel
-                    </button>
+                      <span>Cancel</span>
+                    </MaterialButton>
                   </div>
                 ) : (
-                  <button
-                    type="button"
+                  <MaterialButton
+                    variant="outlined"
+                    size="sm"
+                    icon="delete_sweep"
                     onClick={() => setConfirmClearAll(true)}
-                    className="md2-btn md2-btn-outlined inline-flex items-center gap-1.5 text-xs font-medium text-[#1a1a1a]/70 hover:text-red-700 border border-[#1a1a1a]/15 hover:border-red-300 bg-white px-3 py-1.5 rounded-[4px] transition-colors cursor-pointer"
                   >
-                    <MaterialIcon name="delete_sweep" size={16} />
                     <span>Clear All History</span>
-                  </button>
+                  </MaterialButton>
                 )}
               </>
             )}
           </div>
         </div>
 
-        {/* Filters and search */}
         {historyItems.length > 0 && (
           <div className="mt-5 pt-4 border-t border-[#1a1a1a]/10 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-            <div className="relative flex-1 max-w-md">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#1a1a1a]/40 flex items-center pointer-events-none">
-                <MaterialIcon name="search" size={16} />
-              </span>
+            <div className="m3-field-group flex-1 max-w-md flex items-center px-3 gap-2">
+              <MaterialIcon name="search" size={16} className="text-[#1a1a1a]/45 shrink-0" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ခေါင်းစဉ်၊ သတင်းစာသား သို့မဟုတ် အကြောင်းအရာ ရှာဖွေရန်..."
-                className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-[#1a1a1a]/20 rounded-[2px] focus:outline-none focus:border-[#b41e1e] placeholder:text-[#1a1a1a]/40"
+                className="w-full min-h-[38px] bg-transparent border-0 py-1.5 text-xs focus:outline-none placeholder:text-[#1a1a1a]/40"
               />
             </div>
 
-            <div className="flex items-center gap-1 text-xs">
+            <div className="flex items-center gap-1.5 text-xs">
               <span className="text-[#1a1a1a]/50 text-[11px] mr-1">Filter:</span>
               <button
                 type="button"
                 onClick={() => setSelectedTypeFilter('all')}
-                className={`md2-btn min-h-[32px] px-2.5 py-1 text-xs rounded-[4px] transition-colors cursor-pointer ${
+                className={`m3-btn min-h-[34px] px-3 py-1 text-xs rounded-[8px] ${
                   selectedTypeFilter === 'all'
-                    ? 'bg-[#1a1a1a] text-white font-medium shadow-xs'
-                    : 'bg-white border border-[#1a1a1a]/15 text-[#1a1a1a]/75 hover:bg-[#1a1a1a]/5'
+                    ? 'bg-[#1a1a1a] text-white font-semibold shadow-xs'
+                    : 'bg-white border border-[#1a1a1a]/15 text-[#1a1a1a]/75 hover:bg-[#ece7dd]'
                 }`}
               >
                 All ({historyItems.length})
@@ -226,10 +222,10 @@ export const GenerationHistoryViewer: React.FC<GenerationHistoryViewerProps> = (
               <button
                 type="button"
                 onClick={() => setSelectedTypeFilter(ScriptType.NEWS_POST)}
-                className={`md2-btn min-h-[32px] px-2.5 py-1 text-xs rounded-[4px] transition-colors cursor-pointer ${
+                className={`m3-btn min-h-[34px] px-3 py-1 text-xs rounded-[8px] ${
                   selectedTypeFilter === ScriptType.NEWS_POST
-                    ? 'bg-[#1a1a1a] text-white font-medium shadow-xs'
-                    : 'bg-white border border-[#1a1a1a]/15 text-[#1a1a1a]/75 hover:bg-[#1a1a1a]/5'
+                    ? 'bg-[#1a1a1a] text-white font-semibold shadow-xs'
+                    : 'bg-white border border-[#1a1a1a]/15 text-[#1a1a1a]/75 hover:bg-[#ece7dd]'
                 }`}
               >
                 News Post
@@ -237,10 +233,10 @@ export const GenerationHistoryViewer: React.FC<GenerationHistoryViewerProps> = (
               <button
                 type="button"
                 onClick={() => setSelectedTypeFilter(ScriptType.VIDEO_VOICEOVER)}
-                className={`md2-btn min-h-[32px] px-2.5 py-1 text-xs rounded-[4px] transition-colors cursor-pointer ${
+                className={`m3-btn min-h-[34px] px-3 py-1 text-xs rounded-[8px] ${
                   selectedTypeFilter === ScriptType.VIDEO_VOICEOVER
-                    ? 'bg-[#1a1a1a] text-white font-medium shadow-xs'
-                    : 'bg-white border border-[#1a1a1a]/15 text-[#1a1a1a]/75 hover:bg-[#1a1a1a]/5'
+                    ? 'bg-[#1a1a1a] text-white font-semibold shadow-xs'
+                    : 'bg-white border border-[#1a1a1a]/15 text-[#1a1a1a]/75 hover:bg-[#ece7dd]'
                 }`}
               >
                 Voice-Over
@@ -248,12 +244,11 @@ export const GenerationHistoryViewer: React.FC<GenerationHistoryViewerProps> = (
             </div>
           </div>
         )}
-      </div>
+      </MaterialCard>
 
-      {/* History Items List */}
       {filteredItems.length === 0 ? (
-        <div className="bg-white border border-dashed border-[#1a1a1a]/20 p-12 text-center rounded-[2px] space-y-3">
-          <div className="w-12 h-12 mx-auto rounded-full bg-[#f7f5f0] flex items-center justify-center text-[#1a1a1a]/50">
+        <MaterialCard className="border-dashed p-12 text-center space-y-3">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-[#f4f1ea] flex items-center justify-center text-[#1a1a1a]/55">
             <MaterialIcon name="schedule" size={24} />
           </div>
           <h3 className="font-serif text-lg font-bold text-[#1a1a1a]">
@@ -266,7 +261,7 @@ export const GenerationHistoryViewer: React.FC<GenerationHistoryViewerProps> = (
               ? 'သတင်းရေးသားခန်း (Newsroom) တွင် သတင်းဆောင်းပါး သို့မဟုတ် ရုပ်သံ Script ထုတ်လုပ်သည့်အခါ နောက်ဆုံး ၁၀ ခုသည် ဤနေရာတွင် အလိုအလျောက် ၄၈ နာရီကြာ သိမ်းဆည်းပေးသွားမည် ဖြစ်ပါသည်။'
               : 'ရှာဖွေမှု စကားလုံးကို ပြောင်းလဲရိုက်ထည့်ကြည့်ပါ သို့မဟုတ် အမျိုးအစား စစ်ထုတ်မှုကို အားလုံး သို့ ပြောင်းကြည့်ပါ။'}
           </p>
-        </div>
+        </MaterialCard>
       ) : (
         <div className="space-y-4">
           {filteredItems.map((item, index) => {
@@ -275,11 +270,7 @@ export const GenerationHistoryViewer: React.FC<GenerationHistoryViewerProps> = (
             const charCount = item.script.length;
 
             return (
-              <article
-                key={item.id}
-                className="bg-white border border-[#1a1a1a]/15 hover:border-[#1a1a1a]/30 transition-all rounded-[2px] p-5 shadow-xs space-y-3"
-              >
-                {/* Meta line: Unboxed typographical style with · dividers */}
+              <MaterialCard key={item.id} className="p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-y-2 text-xs text-[#1a1a1a]/70 pb-2 border-b border-[#1a1a1a]/10">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px]">
                     <span className="font-semibold text-[#b41e1e]">#{index + 1}</span>
@@ -307,23 +298,21 @@ export const GenerationHistoryViewer: React.FC<GenerationHistoryViewerProps> = (
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2 font-mono text-[11px] text-[#1a1a1a]/60">
+                  <div className="flex items-center gap-2 font-mono text-[11px] text-[#1a1a1a]/65">
                     <span title={formatFullDate(item.timestamp)} className="underline decoration-dotted">
                       {formatRelativeTime(item.timestamp)}
                     </span>
                     <span aria-hidden="true" className="text-[#1a1a1a]/30">·</span>
-                    <span className="text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded-[2px] border border-amber-200/60 font-sans text-[11px]">
+                    <span className="text-amber-800 font-sans font-medium text-[11px]">
                       {formatRemainingTtl(item.expiresAt)}
                     </span>
                   </div>
                 </div>
 
-                {/* Headline or title */}
                 <div>
                   <h3 className="font-serif font-bold text-lg text-[#1a1a1a] leading-snug">
                     {item.headlineOrSnippet}
                   </h3>
-
                   {item.sourceInputPreview && (
                     <p className="text-[11px] text-[#1a1a1a]/55 font-mono truncate mt-1">
                       မူရင်းအရင်းအမြစ်: {item.sourceInputPreview}
@@ -331,17 +320,15 @@ export const GenerationHistoryViewer: React.FC<GenerationHistoryViewerProps> = (
                   )}
                 </div>
 
-                {/* Script Excerpt */}
-                <div className="bg-[#fcfbfa] border border-[#1a1a1a]/10 p-3 rounded-[2px]">
+                <div className="bg-[#f9f7f3] border border-[#1a1a1a]/10 p-3.5 rounded-[10px]">
                   <p className="text-xs text-[#1a1a1a]/85 leading-relaxed font-sans whitespace-pre-line line-clamp-3">
                     {item.script.slice(0, 360)}
                     {item.script.length > 360 ? '...' : ''}
                   </p>
                 </div>
 
-                {/* Collapsible Full Script & Intermediate Details */}
                 {isExpanded && (
-                  <div className="space-y-3 pt-2 text-xs border-t border-[#1a1a1a]/10">
+                  <div className="space-y-3 pt-2 text-xs border-t border-[#1a1a1a]/10 m3-surface-enter">
                     <div className="space-y-1">
                       <div className="flex items-center justify-between">
                         <span className="font-mono text-[11px] uppercase tracking-wider text-[#1a1a1a]/60">
@@ -353,24 +340,22 @@ export const GenerationHistoryViewer: React.FC<GenerationHistoryViewerProps> = (
                           </span>
                         )}
                       </div>
-                      <div className="p-3 bg-[#f7f5f0] rounded-[2px] text-xs font-sans text-[#1a1a1a] whitespace-pre-wrap max-h-72 overflow-y-auto leading-relaxed border border-[#1a1a1a]/10">
+                      <div className="p-3 bg-[#f4f1ea] rounded-[10px] text-xs font-sans text-[#1a1a1a] whitespace-pre-wrap max-h-72 overflow-y-auto leading-relaxed border border-[#1a1a1a]/10">
                         {item.proofreadScriptContent || item.script}
                       </div>
                     </div>
 
-                    {/* Intermediate Translation snippet if available */}
                     {item.intermediateTranslation && (
                       <div className="space-y-1">
                         <span className="font-mono text-[11px] uppercase tracking-wider text-[#1a1a1a]/60">
                           ကြားခံ ဘာသာပြန်ချက် (Intermediate Translation)
                         </span>
-                        <div className="p-3 bg-white rounded-[2px] text-xs text-[#1a1a1a]/80 whitespace-pre-wrap max-h-48 overflow-y-auto leading-relaxed border border-[#1a1a1a]/10">
+                        <div className="p-3 bg-white rounded-[10px] text-xs text-[#1a1a1a]/80 whitespace-pre-wrap max-h-48 overflow-y-auto leading-relaxed border border-[#1a1a1a]/10">
                           {item.intermediateTranslation}
                         </div>
                       </div>
                     )}
 
-                    {/* Associated SEO or Titles */}
                     {item.titlesResult?.titles && item.titlesResult.titles.length > 0 && (
                       <div className="space-y-1">
                         <span className="font-mono text-[11px] uppercase tracking-wider text-[#1a1a1a]/60">
@@ -389,57 +374,48 @@ export const GenerationHistoryViewer: React.FC<GenerationHistoryViewerProps> = (
                   </div>
                 )}
 
-                {/* Action Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                  <button
-                    type="button"
+                  <MaterialButton
+                    variant="text"
+                    size="sm"
+                    icon={isExpanded ? 'expand_less' : 'expand_more'}
                     onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                    className="inline-flex items-center gap-1 text-xs text-[#1a1a1a]/70 hover:text-[#1a1a1a] cursor-pointer py-1"
                   >
-                    <MaterialIcon name={isExpanded ? 'expand_less' : 'expand_more'} size={18} />
                     <span>{isExpanded ? 'Collapse' : 'Expand Details'}</span>
-                  </button>
+                  </MaterialButton>
 
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
+                    <MaterialButton
+                      variant="outlined"
+                      size="sm"
+                      icon={copiedId === item.id ? 'check' : 'content_copy'}
+                      iconClassName={copiedId === item.id ? 'text-emerald-600' : ''}
                       onClick={(e) => handleCopyScript(item, e)}
-                      className="md2-btn md2-btn-outlined inline-flex items-center gap-1.5 text-xs font-medium text-[#1a1a1a]/80 hover:text-[#1a1a1a] bg-white hover:bg-stone-50 border border-[#1a1a1a]/20 px-3 py-1.5 rounded-[4px] transition-colors cursor-pointer"
                     >
-                      {copiedId === item.id ? (
-                        <>
-                          <MaterialIcon name="check" size={16} className="text-emerald-600" />
-                          <span>Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <MaterialIcon name="content_copy" size={16} />
-                          <span>Copy Script</span>
-                        </>
-                      )}
-                    </button>
+                      <span>{copiedId === item.id ? 'Copied' : 'Copy Script'}</span>
+                    </MaterialButton>
 
                     <button
                       type="button"
                       onClick={(e) => handleDeleteItem(item.id, e)}
                       title="Delete entry"
                       aria-label="Delete entry"
-                      className="inline-flex items-center justify-center text-[#1a1a1a]/50 hover:text-red-700 hover:bg-red-50 border border-transparent hover:border-red-200 p-2 rounded-[4px] transition-colors cursor-pointer"
+                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center text-[#1a1a1a]/55 hover:text-red-700 hover:bg-red-50 border border-transparent hover:border-red-200 rounded-[8px] transition-colors cursor-pointer"
                     >
                       <MaterialIcon name="delete" size={18} />
                     </button>
 
-                    <button
-                      type="button"
+                    <MaterialButton
+                      variant="primary"
+                      size="sm"
                       onClick={() => onSelectHistoryItem(item)}
-                      className="md2-btn md2-btn-contained inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-[#b41e1e] hover:bg-[#931717] px-3.5 py-1.5 rounded-[4px] transition-colors cursor-pointer shadow-xs"
                     >
                       <span>Load to Editor</span>
                       <MaterialIcon name="arrow_forward" size={16} />
-                    </button>
+                    </MaterialButton>
                   </div>
                 </div>
-              </article>
+              </MaterialCard>
             );
           })}
         </div>

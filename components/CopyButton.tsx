@@ -86,22 +86,22 @@ const CopyButton: React.FC<CopyButtonProps> = ({
   const baseStyles =
     variant === 'primary'
       ? copied
-        ? 'min-h-[38px] px-3.5 py-1.5 bg-emerald-700 text-white rounded-[4px] shadow-xs'
-        : 'min-h-[38px] px-3.5 py-1.5 bg-[#1a1a1a] hover:bg-[#b41e1e] text-white rounded-[4px] shadow-xs'
+        ? 'min-h-[38px] px-3.5 py-1.5 bg-emerald-700 text-white shadow-xs'
+        : 'min-h-[38px] px-3.5 py-1.5 bg-[#1a1a1a] hover:bg-[#b41e1e] text-white shadow-xs'
       : variant === 'inline'
         ? copied
-          ? 'min-h-[32px] px-2.5 py-1 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-[4px]'
-          : 'min-h-[32px] px-2.5 py-1 bg-white hover:bg-stone-50 border border-[#1a1a1a]/15 text-[#1a1a1a] rounded-[4px]'
+          ? 'min-h-[34px] px-2.5 py-1 bg-emerald-50 border border-emerald-300 text-emerald-800'
+          : 'min-h-[34px] px-2.5 py-1 bg-white hover:bg-[#f4f1ea] border border-[#1a1a1a]/15 text-[#1a1a1a]'
         : copied
-          ? 'min-h-[36px] px-3 py-1.5 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-[4px]'
-          : 'min-h-[36px] px-3 py-1.5 bg-[#f7f5f0] hover:bg-stone-200 border border-[#1a1a1a]/15 text-[#1a1a1a] rounded-[4px]';
+          ? 'min-h-[38px] px-3 py-1.5 bg-emerald-50 border border-emerald-300 text-emerald-800'
+          : 'min-h-[38px] px-3 py-1.5 bg-[#f4f1ea] hover:bg-[#ece7dd] border border-[#1a1a1a]/14 text-[#1a1a1a]';
 
   return (
     <button
       type="button"
       onClick={handleCopyClick}
       aria-label={ariaLabel || label}
-      className={`md2-btn inline-flex items-center justify-center gap-1.5 text-xs font-sans font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${baseStyles} ${className}`}
+      className={`m3-btn text-xs font-sans font-semibold whitespace-nowrap shrink-0 ${baseStyles} ${className}`}
     >
       {copied ? (
         <>

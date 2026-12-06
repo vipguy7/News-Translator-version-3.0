@@ -38,15 +38,15 @@ const ProofreadDiffView: React.FC<ProofreadDiffViewProps> = ({
 
   return (
     <div className="space-y-5">
-      <h2 className="font-serif text-xl sm:text-2xl font-bold text-stone-900 pb-3 border-b border-stone-200">
+      <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#1a1a1a] pb-3 border-b border-[#1a1a1a]/12">
         {UI_STRINGS_MY.PROOFREAD_COMPARISON_HEADING}
       </h2>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         <div className="space-y-2 flex flex-col">
-          <h3 className="font-sans text-xs sm:text-sm font-semibold text-stone-700">
+          <h3 className="font-sans text-xs sm:text-sm font-semibold text-[#1a1a1a]/75">
             {UI_STRINGS_MY.ORIGINAL_SCRIPT_LABEL}
           </h3>
-          <div className="myanmar-prose text-[15px] text-stone-900 whitespace-pre-wrap p-4 sm:p-5 bg-stone-50 border border-stone-200 rounded-xl flex-1">
+          <div className="myanmar-prose text-[15px] text-[#1a1a1a] whitespace-pre-wrap p-4 sm:p-5 bg-[#f9f7f3] border border-[#1a1a1a]/12 rounded-[12px] flex-1">
             {diffs.map((part, index) => (
               <React.Fragment key={index}>{renderDiff(part, 'original')}</React.Fragment>
             ))}
@@ -57,7 +57,7 @@ const ProofreadDiffView: React.FC<ProofreadDiffViewProps> = ({
           <h3 className="font-sans text-xs sm:text-sm font-semibold text-blue-800">
             {UI_STRINGS_MY.EDITED_SCRIPT_LABEL}
           </h3>
-          <div className="myanmar-prose text-[15px] text-stone-900 whitespace-pre-wrap p-4 sm:p-5 bg-blue-50/40 border border-blue-200 rounded-xl flex-1">
+          <div className="myanmar-prose text-[15px] text-[#1a1a1a] whitespace-pre-wrap p-4 sm:p-5 bg-blue-50/40 border border-blue-200 rounded-[12px] flex-1">
             {diffs.map((part, index) => (
               <React.Fragment key={index}>{renderDiff(part, 'proofread')}</React.Fragment>
             ))}

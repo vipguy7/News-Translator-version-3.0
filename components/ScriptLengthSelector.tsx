@@ -54,7 +54,7 @@ const ENGLISH_STYLE_OPTIONS = [
     value: EnglishTranslationStyle.LITERAL_ENGLISH,
     badge: 'Literal Translation',
     title: 'တိုက်ရိုက် အင်္ဂလိပ်ဘာသာပြန် (Literal My → En)',
-    desc: 'မြန်မာမူရင်း စာကြောင်းတိုင်း၏ အချက်အလက်၊ ကိန်းဂဏန်း၊ ရက်စွဲနှင့် တိုက်ရိုက်စကားပြောများကို မလျော့မတင်း ၁၀၀% တိကျစွာ အင်္ဂလိပ်ဘာသာသို့ တိုက်ရိုက်ပြန်ဆိုခြင်း။',
+    desc: 'မြန်မာမူရင်း စာကြောင်းတိုင်း၏ အချက်အလက်၊ ကိန်းဂဏန်း၊ ရက်စဲနှင့် တိုက်ရိုက်စကားပြောများကို မလျော့မတင်း ၁၀၀% တိကျစွာ အင်္ဂလိပ်ဘာသာသို့ တိုက်ရိုက်ပြန်ဆိုခြင်း။',
     iconName: 'menu_book',
   },
 ];
@@ -72,10 +72,10 @@ const ScriptLengthSelector: React.FC<ScriptLengthSelectorProps> = ({
   const isEnglishMode = outputLanguage === OutputLanguageMode.ENGLISH;
 
   return (
-    <div className="pt-4 border-t border-stone-200 space-y-4">
+    <div className="pt-4 border-t border-[#1a1a1a]/10 space-y-4">
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <label className="block text-sm font-semibold text-stone-800 font-sans">
+          <label className="block text-sm font-semibold text-[#1a1a1a] font-sans">
             {isEnglishMode
               ? 'အင်္ဂလိပ်ဘာသာပြန် ရေးသားဟန် (English Translation Style)'
               : UI_STRINGS_MY.CONTENT_STYLE_LABEL}
@@ -84,7 +84,7 @@ const ScriptLengthSelector: React.FC<ScriptLengthSelectorProps> = ({
             type="button"
             onClick={() => setShowDetails((prev) => !prev)}
             aria-expanded={showDetails}
-            className="text-xs font-sans font-medium text-stone-500 hover:text-stone-800 inline-flex items-center gap-1 cursor-pointer py-0.5"
+            className="text-xs font-sans font-medium text-[#1a1a1a]/60 hover:text-[#1a1a1a] inline-flex items-center gap-1 cursor-pointer py-0.5"
           >
             <span>{showDetails ? 'Hide Details' : 'Details'}</span>
             <MaterialIcon name={showDetails ? 'expand_less' : 'expand_more'} size={16} />
@@ -92,7 +92,7 @@ const ScriptLengthSelector: React.FC<ScriptLengthSelectorProps> = ({
         </div>
 
         {isEnglishMode ? (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="m3-english-style-grid">
             {ENGLISH_STYLE_OPTIONS.map((option) => {
               const isSelected = selectedEnglishStyle === option.value;
               return (
@@ -101,20 +101,16 @@ const ScriptLengthSelector: React.FC<ScriptLengthSelectorProps> = ({
                   type="button"
                   onClick={() => onEnglishStyleChange?.(option.value)}
                   aria-pressed={isSelected}
-                  className={`ios-pressable min-h-[64px] flex items-start text-left p-3.5 rounded-[4px] border transition-colors cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#f7f5f0] border-[#b41e1e]'
-                      : 'bg-white border-[#1a1a1a]/12 hover:bg-[#f7f5f0]/70 hover:border-[#1a1a1a]/25'
-                  }`}
+                  className="m3-option-card min-h-[60px] flex items-start text-left p-3.5 cursor-pointer"
                 >
                   <div
-                    className={`p-2 rounded-[4px] mr-3 border shrink-0 flex items-center justify-center ${
+                    className={`p-2 rounded-[8px] mr-3 border shrink-0 flex items-center justify-center transition-colors ${
                       isSelected
-                        ? 'bg-[#1a1a1a] border-[#1a1a1a] text-white'
-                        : 'bg-[#f7f5f0] border-[#1a1a1a]/12 text-[#1a1a1a]/70'
+                        ? 'bg-[#b41e1e] border-[#b41e1e] text-white'
+                        : 'bg-[#f4f1ea] border-[#1a1a1a]/10 text-[#1a1a1a]/70'
                     }`}
                   >
-                    <MaterialIcon name={option.iconName} size={18} />
+                    <MaterialIcon name={option.iconName} size={18} filled={isSelected} />
                   </div>
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 text-xs font-mono">
@@ -124,7 +120,7 @@ const ScriptLengthSelector: React.FC<ScriptLengthSelectorProps> = ({
                       {option.title}
                     </p>
                     {showDetails && (
-                      <p className="text-xs text-[#1a1a1a]/65 font-sans leading-relaxed animate-fade-in">
+                      <p className="text-xs text-[#1a1a1a]/65 font-sans leading-relaxed m3-surface-enter">
                         {option.desc}
                       </p>
                     )}
@@ -134,7 +130,7 @@ const ScriptLengthSelector: React.FC<ScriptLengthSelectorProps> = ({
             })}
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          <div className="m3-style-cards-grid">
             {STYLE_OPTIONS.map((option) => {
               const isSelected = selectedStyle === option.value;
               return (
@@ -143,20 +139,16 @@ const ScriptLengthSelector: React.FC<ScriptLengthSelectorProps> = ({
                   type="button"
                   onClick={() => onStyleChange(option.value)}
                   aria-pressed={isSelected}
-                  className={`ios-pressable min-h-[60px] flex items-start text-left p-3.5 rounded-[4px] border transition-colors cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#f7f5f0] border-[#b41e1e]'
-                      : 'bg-white border-[#1a1a1a]/12 hover:bg-[#f7f5f0]/70 hover:border-[#1a1a1a]/25'
-                  }`}
+                  className="m3-option-card min-h-[60px] flex items-start text-left p-3.5 cursor-pointer"
                 >
                   <div
-                    className={`p-2 rounded-[4px] mr-3 border shrink-0 flex items-center justify-center ${
+                    className={`p-2 rounded-[8px] mr-3 border shrink-0 flex items-center justify-center transition-colors ${
                       isSelected
-                        ? 'bg-[#1a1a1a] border-[#1a1a1a] text-white'
-                        : 'bg-[#f7f5f0] border-[#1a1a1a]/12 text-[#1a1a1a]/70'
+                        ? 'bg-[#b41e1e] border-[#b41e1e] text-white'
+                        : 'bg-[#f4f1ea] border-[#1a1a1a]/10 text-[#1a1a1a]/70'
                     }`}
                   >
-                    <MaterialIcon name={option.iconName} size={18} />
+                    <MaterialIcon name={option.iconName} size={18} filled={isSelected} />
                   </div>
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 text-xs font-mono">
@@ -166,7 +158,7 @@ const ScriptLengthSelector: React.FC<ScriptLengthSelectorProps> = ({
                       {option.title}
                     </p>
                     {showDetails && (
-                      <p className="text-xs text-[#1a1a1a]/65 font-sans leading-relaxed animate-fade-in">
+                      <p className="text-xs text-[#1a1a1a]/65 font-sans leading-relaxed m3-surface-enter">
                         {option.desc}
                       </p>
                     )}
@@ -178,27 +170,27 @@ const ScriptLengthSelector: React.FC<ScriptLengthSelectorProps> = ({
         )}
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#f7f5f0] border border-[#1a1a1a]/12 rounded-[4px] p-3.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#f9f7f3] border border-[#1a1a1a]/12 rounded-[12px] p-3.5">
         <div className="space-y-0.5">
           <p className="text-xs font-bold text-[#1a1a1a] font-sans">
             {UI_STRINGS_MY.OUTPUT_DEPTH_LABEL}
           </p>
           {showDetails && (
-            <p className="text-xs text-[#1a1a1a]/65 font-sans animate-fade-in">
+            <p className="text-xs text-[#1a1a1a]/65 font-sans m3-surface-enter">
               Long Form ရွေးချယ်မှုတိုင်းတွင် Hashtag ၃ ခု နှင့် အကြမ်းဖက်မှု/သတ်သေမှု/ကလေးသူငယ်ဆိုင်ရာ သတိပေးချက် (Disclaimers) အလိုအလျောက် ပါဝင်ပါမည်။
             </p>
           )}
         </div>
 
-        <div className="inline-flex items-center gap-1 p-1 bg-white border border-[#1a1a1a]/12 rounded-[4px] shrink-0 self-start sm:self-auto">
+        <div className="inline-flex items-center gap-1 p-1 bg-white border border-[#1a1a1a]/12 rounded-[10px] shrink-0 self-start sm:self-auto">
           <button
             type="button"
             onClick={() => onLengthChange(OutputLengthMode.STANDARD)}
             aria-pressed={selectedLength === OutputLengthMode.STANDARD}
-            className={`md2-btn min-h-[36px] px-3.5 py-1.5 rounded-[4px] text-xs font-sans font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            className={`m3-btn min-h-[36px] px-3.5 py-1.5 rounded-[8px] text-xs font-sans font-medium whitespace-nowrap shrink-0 ${
               selectedLength === OutputLengthMode.STANDARD
                 ? 'bg-[#1a1a1a] text-white shadow-xs'
-                : 'text-[#1a1a1a]/75 hover:bg-[#f7f5f0]'
+                : 'text-[#1a1a1a]/75 hover:bg-[#f4f1ea]'
             }`}
           >
             Standard
@@ -207,10 +199,10 @@ const ScriptLengthSelector: React.FC<ScriptLengthSelectorProps> = ({
             type="button"
             onClick={() => onLengthChange(OutputLengthMode.LONG_FORM)}
             aria-pressed={selectedLength === OutputLengthMode.LONG_FORM}
-            className={`md2-btn min-h-[36px] px-3.5 py-1.5 rounded-[4px] text-xs font-sans font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            className={`m3-btn min-h-[36px] px-3.5 py-1.5 rounded-[8px] text-xs font-sans font-medium whitespace-nowrap shrink-0 ${
               selectedLength === OutputLengthMode.LONG_FORM
                 ? 'bg-[#1a1a1a] text-white shadow-xs'
-                : 'text-[#1a1a1a]/75 hover:bg-[#f7f5f0]'
+                : 'text-[#1a1a1a]/75 hover:bg-[#f4f1ea]'
             }`}
           >
             Long Form (+ 3 Tags)

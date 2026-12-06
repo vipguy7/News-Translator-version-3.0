@@ -206,15 +206,35 @@ ${contentType === ScriptType.VIDEO_VOICEOVER ? '- Ensure broadcast rhythm is cle
 ${longFormMandate}`;
 };
 
+const parseApiErrorMessage = async (
+  response: Response,
+  fallbackMessage: string
+): Promise<string> => {
+  try {
+    const err = await response.json();
+    if (err && typeof err.error === 'string' && err.error.trim()) {
+      return err.error;
+    }
+  } catch {
+    // Non-JSON error body
+  }
+  return `${fallbackMessage} (HTTP ${response.status})`;
+};
+
 export const fetchAndCleanUrlContent = async (url: string): Promise<string> => {
   const response = await fetch('/api/scrape-url', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url }),
+    headers: getHeaders(),
+    body: JSON.stringify({
+      url,
+      preferredModel: getPreferredModelPayload(),
+    }),
   });
   if (!response.ok) {
-    const err = await response.json();
-    throw new Error(err.error || UI_STRINGS_MY.ERROR_URL_FETCH_CLEAN);
+    const msg = await parseApiErrorMessage(response, UI_STRINGS_MY.ERROR_URL_FETCH_CLEAN);
+    const err = new Error(msg) as Error & { code?: string };
+    err.code = response.status === 422 ? 'URL_FETCH_BLOCKED' : 'URL_FETCH_ERROR';
+    throw err;
   }
   const data = await response.json();
   return (data.title ? data.title + '\n\n' : '') + data.content;
@@ -244,8 +264,9 @@ const generateScriptInternal = async (
   });
 
   if (!response.ok) {
-    const err = await response.json();
-    throw new Error(err.error || UI_STRINGS_MY.ERROR_GENERATING_SCRIPT);
+    throw new Error(
+      await parseApiErrorMessage(response, UI_STRINGS_MY.ERROR_GENERATING_SCRIPT)
+    );
   }
 
   const result = await response.json();
@@ -293,8 +314,9 @@ const translateEnglishToLiteralBurmese = async (
     }),
   });
   if (!response.ok) {
-    const err = await response.json();
-    throw new Error(err.error || UI_STRINGS_MY.ERROR_TRANSLATING_CONTENT);
+    throw new Error(
+      await parseApiErrorMessage(response, UI_STRINGS_MY.ERROR_TRANSLATING_CONTENT)
+    );
   }
   const data = await response.json();
   const result: LiteralTranslationResult = {
@@ -340,8 +362,9 @@ const translateBurmeseToLiteralEnglish = async (
     }),
   });
   if (!response.ok) {
-    const err = await response.json();
-    throw new Error(err.error || UI_STRINGS_MY.ERROR_TRANSLATING_CONTENT);
+    throw new Error(
+      await parseApiErrorMessage(response, UI_STRINGS_MY.ERROR_TRANSLATING_CONTENT)
+    );
   }
   const data = await response.json();
   const result: LiteralTranslationResult = {
@@ -541,8 +564,9 @@ export const generateNewsTitles = async (
   });
 
   if (!response.ok) {
-    const err = await response.json();
-    throw new Error(err.error || 'SEO News Titles generation failed');
+    throw new Error(
+      await parseApiErrorMessage(response, 'SEO News Titles generation failed')
+    );
   }
 
   const data = await response.json();
@@ -577,8 +601,9 @@ export const generateNewsBulletins = async (
   });
 
   if (!response.ok) {
-    const err = await response.json();
-    throw new Error(err.error || 'SEO News Bulletins generation failed');
+    throw new Error(
+      await parseApiErrorMessage(response, 'SEO News Bulletins generation failed')
+    );
   }
 
   const data = await response.json();
@@ -650,8 +675,9 @@ export const proofreadScript = async (
   });
 
   if (!response.ok) {
-    const err = await response.json();
-    throw new Error(err.error || UI_STRINGS_MY.ERROR_PROOFREADING_SCRIPT);
+    throw new Error(
+      await parseApiErrorMessage(response, UI_STRINGS_MY.ERROR_PROOFREADING_SCRIPT)
+    );
   }
 
   const data = await response.json();
@@ -681,8 +707,7 @@ export const generateSEOMetadata = async (
   });
 
   if (!response.ok) {
-    const err = await response.json();
-    throw new Error(err.error || 'SEO generation failed');
+    throw new Error(await parseApiErrorMessage(response, 'SEO generation failed'));
   }
 
   const data = await response.json();
@@ -712,8 +737,7 @@ export const categorizeNews = async (
   });
 
   if (!response.ok) {
-    const err = await response.json();
-    throw new Error(err.error || 'Categorization failed');
+    throw new Error(await parseApiErrorMessage(response, 'Categorization failed'));
   }
 
   const data = await response.json();

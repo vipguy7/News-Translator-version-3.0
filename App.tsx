@@ -1,10 +1,11 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useTransition } from 'react';
 import { motion } from 'motion/react';
 import { InputMode, GeneratedHistoryItem } from './types';
 import { UI_STRINGS_MY, MIZZIMA_MASTER_GLOSSARY_ENTRIES } from './constants';
 import { useAuthProfile } from './hooks/useAuthProfile';
 import { useNewsGeneration } from './hooks/useNewsGeneration';
 import TopNavBar from './components/TopNavBar';
+import MobileBottomNav from './components/MobileBottomNav';
 import AuthView from './components/AuthView';
 import DisclaimerMessage from './components/DisclaimerMessage';
 import WorkspaceDeck from './components/WorkspaceDeck';
@@ -26,6 +27,7 @@ const MODE_TO_TIP_TAB: Record<InputMode, ModuleTipType> = {
 const App: React.FC = () => {
   const [toast, setToast] = useState<ToastState | null>(null);
   const [activeView, setActiveView] = useState<'newsroom' | 'glossary' | 'history'>('newsroom');
+  const [, startViewTransition] = useTransition();
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
   const [isTipsOpen, setIsTipsOpen] = useState<boolean>(false);
@@ -38,7 +40,13 @@ const App: React.FC = () => {
     }, 4500);
   }, []);
 
-  const authProfile = useAuthProfile(notify, () => setActiveView('newsroom'));
+  const handleChangeView = useCallback((view: 'newsroom' | 'glossary' | 'history') => {
+    startViewTransition(() => {
+      setActiveView(view);
+    });
+  }, []);
+
+  const authProfile = useAuthProfile(notify, () => handleChangeView('newsroom'));
 
   const masterGlossaryMapped = useMemo(() => {
     return MIZZIMA_MASTER_GLOSSARY_ENTRIES.map((item) => ({
@@ -69,14 +77,12 @@ const App: React.FC = () => {
     customGlossary: masterGlossaryMapped,
   });
 
-  const effectiveView: 'newsroom' | 'glossary' | 'history' = activeView;
-
   const handleSelectHistoryItem = useCallback(
     (item: GeneratedHistoryItem) => {
       newsGen.handleLoadHistoryItem(item);
-      setActiveView('newsroom');
+      handleChangeView('newsroom');
     },
-    [newsGen]
+    [newsGen, handleChangeView]
   );
 
   const handleOpenTips = useCallback((tab: ModuleTipType) => {
@@ -102,7 +108,7 @@ const App: React.FC = () => {
 
   if (authProfile.authLoading) {
     return (
-      <div className="min-h-screen bg-[#fdfcfb] flex flex-col justify-center items-center px-4">
+      <div className="min-h-dvh bg-[#fdfcfb] flex flex-col justify-center items-center px-4">
         <LoadingSpinner mode="auth" />
       </div>
     );
@@ -136,43 +142,43 @@ const App: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#fdfcfb] text-[#1a1a1a] flex flex-col">
+    <div className="min-h-dvh bg-[#fdfcfb] text-[#1a1a1a] flex flex-col">
       <TopNavBar
         userEmail={authProfile.currentUser.email || ''}
         userProfile={authProfile.userProfile}
-        activeView={effectiveView}
-        onChangeView={setActiveView}
+        activeView={activeView}
+        onChangeView={handleChangeView}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenHelp={() => setIsHelpOpen(true)}
         onOpenPolicy={() => authProfile.setIsPolicyOpen(true)}
         onSignOut={authProfile.handleSignOut}
       />
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-        <header className="space-y-1 border-b border-[#1a1a1a]/15 pb-4">
+      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 pb-24 md:pb-10 space-y-6">
+        <header className="space-y-1 border-b border-[#1a1a1a]/12 pb-4">
           <p className="text-[11px] font-mono font-normal uppercase tracking-[0.16em] text-[#b41e1e]">
             Mizzima Editorial Newsroom Suite
           </p>
-          <h1 className="text-3xl sm:text-4xl font-bold text-[#1a1a1a] font-serif tracking-tight">
+          <h1 className="m3-fluid-title font-bold text-[#1a1a1a] font-serif tracking-tight">
             {UI_STRINGS_MY.APP_TITLE}
           </h1>
         </header>
 
-
-
-        {effectiveView === 'glossary' ? (
+        {activeView === 'glossary' ? (
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+            key="glossary-view"
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, ease: 'easeOut' }}
+            transition={{ duration: 0.24, ease: 'easeOut' }}
           >
             <MizzimaGlossaryViewer notify={notify} />
           </motion.div>
-        ) : effectiveView === 'history' ? (
+        ) : activeView === 'history' ? (
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+            key="history-view"
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, ease: 'easeOut' }}
+            transition={{ duration: 0.24, ease: 'easeOut' }}
           >
             <GenerationHistoryViewer
               onSelectHistoryItem={handleSelectHistoryItem}
@@ -180,14 +186,15 @@ const App: React.FC = () => {
             />
           </motion.div>
         ) : (
-          <>
-            <DisclaimerMessage />
-
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            {/* Left Split Pane: Input & Editorial Controls */}
             <motion.div
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, ease: 'easeOut' }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
+              className="xl:col-span-5 xl:sticky xl:top-28 space-y-4 min-w-0"
             >
+              <DisclaimerMessage />
               <WorkspaceDeck
                 outputLanguage={newsGen.outputLanguage}
                 onOutputLanguageChange={newsGen.handleOutputLanguageChange}
@@ -232,10 +239,12 @@ const App: React.FC = () => {
               />
             </motion.div>
 
+            {/* Right Split Pane: Generated Output, Inline Editor & Post-Generation Tools */}
             <motion.div
-              initial={{ opacity: 0, y: 14 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: 0.05, ease: 'easeOut' }}
+              transition={{ duration: 0.3, delay: 0.04, ease: 'easeOut' }}
+              className="xl:col-span-7 min-w-0"
             >
               <OutputSection
                 outputLanguage={newsGen.outputLanguage}
@@ -257,6 +266,13 @@ const App: React.FC = () => {
                 generationMetadata={newsGen.generationMetadata}
                 proofreadScriptContent={newsGen.proofreadScriptContent}
                 extractedKeywords={newsGen.extractedKeywords}
+                isScriptEdited={newsGen.isScriptEdited}
+                canUndoEdit={newsGen.canUndoEdit}
+                canRedoEdit={newsGen.canRedoEdit}
+                onUpdateScript={newsGen.handleUpdateGeneratedScript}
+                onUndoEdit={newsGen.handleUndoScriptEdit}
+                onRedoEdit={newsGen.handleRedoScriptEdit}
+                onResetScript={newsGen.handleResetScriptToOriginal}
                 onDownloadFile={newsGen.downloadFile}
                 onProofreadScript={newsGen.handleProofreadScript}
                 onExtractKeywords={newsGen.handleExtractKeywords}
@@ -267,12 +283,12 @@ const App: React.FC = () => {
                 onNotify={notify}
               />
             </motion.div>
-          </>
+          </div>
         )}
       </main>
 
-      <footer className="border-t border-[#1a1a1a]/12 bg-[#fdfcfb] mt-12 py-6 px-4">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#1a1a1a]/65 font-sans">
+      <footer className="border-t border-[#1a1a1a]/12 bg-[#fdfcfb] py-6 px-4 mb-16 md:mb-0">
+        <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#1a1a1a]/65 font-sans">
           <p>&copy; {new Date().getFullYear()} MZM News Writer · Mizzima Newsroom Editorial Tool</p>
           <button
             type="button"
@@ -283,6 +299,17 @@ const App: React.FC = () => {
           </button>
         </div>
       </footer>
+
+      <MobileBottomNav
+        activeView={activeView}
+        onChangeView={handleChangeView}
+        userEmail={authProfile.currentUser.email || ''}
+        userProfile={authProfile.userProfile}
+        onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenHelp={() => setIsHelpOpen(true)}
+        onOpenPolicy={() => authProfile.setIsPolicyOpen(true)}
+        onSignOut={authProfile.handleSignOut}
+      />
 
       <SettingsModal
         isOpen={isSettingsOpen}

@@ -1,12 +1,18 @@
 import React from 'react';
 import MaterialIcon from './MaterialIcon';
+import { MaterialButton } from './MaterialUI';
 
 interface ErrorMessageProps {
   message: string | null;
   onOpenSettings?: () => void;
+  onSwitchToCopiedText?: () => void;
 }
 
-const ErrorMessage: React.FC<ErrorMessageProps> = ({ message, onOpenSettings }) => {
+const ErrorMessage: React.FC<ErrorMessageProps> = ({
+  message,
+  onOpenSettings,
+  onSwitchToCopiedText,
+}) => {
   if (!message) return null;
 
   const lower = message.toLowerCase();
@@ -18,9 +24,16 @@ const ErrorMessage: React.FC<ErrorMessageProps> = ({ message, onOpenSettings }) 
     lower.includes('rate_limit') ||
     lower.includes('resource_exhausted');
 
+  const isUrlFetchError =
+    lower.includes('copied text') ||
+    lower.includes('403') ||
+    lower.includes('forbidden') ||
+    lower.includes('ဝဘ်ဆိုက်မှ') ||
+    lower.includes('ဝဘ်စာမျက်နှာမှ');
+
   return (
     <div
-      className="bg-red-50 border border-red-200 text-stone-800 p-4 sm:p-5 rounded-2xl shadow-xs animate-fade-in"
+      className="bg-red-50 border border-red-200 text-[#1a1a1a] p-4 sm:p-5 rounded-[12px] m3-surface-enter"
       role="alert"
     >
       <div className="flex items-start gap-3">
@@ -29,14 +42,30 @@ const ErrorMessage: React.FC<ErrorMessageProps> = ({ message, onOpenSettings }) 
           <p className="font-bold font-serif text-red-900 text-sm">
             {isQuotaError
               ? 'လက်ရှိအခမဲ့အကြိမ်ရေ (သို့) API Quota ကန့်သတ်ချက် ပြည့်သွားပါသည်'
-              : 'လုပ်ဆောင်ချက် အမှားအယွင်းရှိပါသည်'}
+              : isUrlFetchError
+                ? 'ဝဘ်ဆိုက်မှ စာသားတိုက်ရိုက်ဆွဲယူမှုကို ကန့်သတ်ထားပါသည်'
+                : 'လုပ်ဆောင်ချက် အမှားအယွင်းရှိပါသည်'}
           </p>
-          <p className="font-sans text-xs sm:text-sm text-stone-700 leading-relaxed break-words max-h-40 overflow-y-auto pr-1 select-text">
+          <p className="font-sans text-xs sm:text-sm text-[#1a1a1a]/80 leading-relaxed break-words max-h-40 overflow-y-auto pr-1 select-text">
             {message}
           </p>
 
+          {isUrlFetchError && onSwitchToCopiedText && (
+            <div className="pt-1">
+              <MaterialButton
+                variant="tonal"
+                size="sm"
+                icon="content_paste"
+                onClick={onSwitchToCopiedText}
+                className="bg-white border border-red-200 text-[#b41e1e] hover:bg-red-100/50"
+              >
+                <span>Switch to Copied Text</span>
+              </MaterialButton>
+            </div>
+          )}
+
           {isQuotaError && (
-            <div className="mt-3 p-4 bg-amber-50 border border-amber-200 rounded-xl space-y-2.5 font-sans text-xs text-amber-950 leading-relaxed">
+            <div className="mt-3 p-4 bg-amber-50 border border-amber-200 rounded-[10px] space-y-2.5 font-sans text-xs text-amber-950 leading-relaxed">
               <p className="font-bold">ဖြေရှင်းရန် နည်းလမ်းများ (Instructions to solve)</p>
               <ul className="list-disc pl-4 space-y-1.5">
                 <li>
@@ -48,14 +77,15 @@ const ErrorMessage: React.FC<ErrorMessageProps> = ({ message, onOpenSettings }) 
               </ul>
               {onOpenSettings && (
                 <div className="pt-1">
-                  <button
-                    type="button"
+                  <MaterialButton
+                    variant="filled"
+                    size="sm"
+                    icon="settings"
                     onClick={onOpenSettings}
-                    className="md2-btn md2-btn-contained cursor-pointer min-h-[36px] inline-flex items-center gap-1.5 bg-amber-700 hover:bg-amber-800 text-white font-medium px-3.5 py-1.5 rounded-[4px] text-xs shadow-xs transition-colors"
+                    className="bg-amber-700 hover:bg-amber-800"
                   >
-                    <MaterialIcon name="settings" size={16} />
                     <span>Open Settings</span>
-                  </button>
+                  </MaterialButton>
                 </div>
               )}
             </div>

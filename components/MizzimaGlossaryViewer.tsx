@@ -1,7 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useDeferredValue } from 'react';
 import { MIZZIMA_MASTER_GLOSSARY_ENTRIES } from '../constants';
 import * as XLSX from 'xlsx';
 import MaterialIcon from './MaterialIcon';
+import { MaterialButton, MaterialCard } from './MaterialUI';
 
 interface MizzimaGlossaryViewerProps {
   notify: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -37,6 +38,7 @@ const getInitialSharedExcelUrl = (): string => {
 
 export const MizzimaGlossaryViewer: React.FC<MizzimaGlossaryViewerProps> = ({ notify }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearch = useDeferredValue(searchQuery);
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [copiedTsv, setCopiedTsv] = useState(false);
 
@@ -48,8 +50,8 @@ export const MizzimaGlossaryViewer: React.FC<MizzimaGlossaryViewerProps> = ({ no
     return MIZZIMA_MASTER_GLOSSARY_ENTRIES.filter((item) => {
       const matchesCat = categoryFilter === 'ALL' || item.category === categoryFilter;
       if (!matchesCat) return false;
-      if (!searchQuery.trim()) return true;
-      const q = searchQuery.trim().toLowerCase();
+      if (!deferredSearch.trim()) return true;
+      const q = deferredSearch.trim().toLowerCase();
       return (
         item.burmeseTerm.toLowerCase().includes(q) ||
         item.preferredUsage.toLowerCase().includes(q) ||
@@ -57,7 +59,7 @@ export const MizzimaGlossaryViewer: React.FC<MizzimaGlossaryViewerProps> = ({ no
         item.notes.toLowerCase().includes(q)
       );
     });
-  }, [categoryFilter, searchQuery]);
+  }, [categoryFilter, deferredSearch]);
 
   const handleCopyTsv = () => {
     const header = ['Term / Concept', 'Preferred Usage', 'Avoided Form', 'Category', 'Notes'].join('\t');
@@ -122,20 +124,23 @@ export const MizzimaGlossaryViewer: React.FC<MizzimaGlossaryViewerProps> = ({ no
 
   return (
     <section aria-label="Mizzima Master Glossary Library" className="w-full space-y-6">
-      <div className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-8 shadow-xs space-y-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-stone-200 pb-5">
+      <MaterialCard className="p-5 sm:p-7 space-y-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#1a1a1a]/12 pb-5">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs font-sans font-semibold text-emerald-700 uppercase tracking-wider">
               <MaterialIcon name="verified_user" size={16} className="text-emerald-700 shrink-0" />
               <span>Mizzima In-House Style Master Glossary</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-bold font-serif text-stone-950 flex items-center gap-2.5">
+            <h2 className="text-xl sm:text-2xl font-bold font-serif text-[#1a1a1a] flex items-center gap-2.5">
               <MaterialIcon name="table_chart" size={24} className="text-emerald-700 shrink-0" />
               <span>မဇ္ဈိမ သတင်းခန်း သတ်ပုံနှင့် ဝေါဟာရ စံနှုန်းများ</span>
             </h2>
-            <p className="text-xs sm:text-sm text-stone-600 font-sans">
-              စုစုပေါင်း <strong className="tabular-nums text-stone-900">{MIZZIMA_MASTER_GLOSSARY_ENTRIES.length}</strong> ခု ·{' '}
-              ဤစံနှုန်းများကို သတင်းရေးသားမှုနှင့် ဘာသာပြန်ဆိုမှုများတွင် AI မော်ဂျူးများမှ အလိုအလျောက် တိကျစွာ လိုက်နာအသုံးပြုပေးမည်ဖြစ်ပါသည်။
+            <p className="text-xs sm:text-sm text-[#1a1a1a]/70 font-sans">
+              စုစုပေါင်း{' '}
+              <strong className="tabular-nums text-[#1a1a1a]">
+                {MIZZIMA_MASTER_GLOSSARY_ENTRIES.length}
+              </strong>{' '}
+              ခု · ဤစံနှုန်းများကို သတင်းရေးသားမှုနှင့် ဘာသာပြန်ဆိုမှုများတွင် AI မော်ဂျူးများမှ အလိုအလျောက် တိကျစွာ လိုက်နာအသုံးပြုပေးမည်ဖြစ်ပါသည်။
             </p>
           </div>
 
@@ -146,121 +151,116 @@ export const MizzimaGlossaryViewer: React.FC<MizzimaGlossaryViewerProps> = ({ no
                   href={sharedExcelUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="md2-btn md2-btn-contained min-h-[40px] px-4 py-2 bg-[#1a1a1a] hover:bg-[#b41e1e] text-white rounded-[4px] text-xs font-sans font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors shadow-xs"
+                  className="m3-btn m3-btn-filled min-h-[40px] px-4 py-2 text-xs whitespace-nowrap shrink-0"
                 >
                   <MaterialIcon name="open_in_new" size={16} />
                   <span>Open Shared Excel</span>
                 </a>
-                <button
-                  type="button"
+                <MaterialButton
+                  variant="outlined"
+                  size="md"
+                  icon="edit"
                   onClick={() => {
                     setDraftExcelUrl(sharedExcelUrl);
                     setIsEditingExcelLink((prev) => !prev);
                   }}
                   title="Edit shared Excel link"
                   aria-label="Edit shared Excel link"
-                  className="md2-btn md2-btn-outlined min-h-[40px] px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300 rounded-[4px] text-xs font-sans font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
-                  <MaterialIcon name="edit" size={16} />
                   <span>Edit Link</span>
-                </button>
+                </MaterialButton>
               </div>
             ) : (
-              <button
-                type="button"
+              <MaterialButton
+                variant="filled"
+                size="md"
+                icon="open_in_new"
                 onClick={() => {
                   setDraftExcelUrl('');
                   setIsEditingExcelLink((prev) => !prev);
                 }}
-                className="md2-btn md2-btn-contained min-h-[40px] px-4 py-2 bg-[#1a1a1a] hover:bg-[#b41e1e] text-white rounded-[4px] text-xs font-sans font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors shadow-xs"
               >
-                <MaterialIcon name="open_in_new" size={16} />
                 <span>Open Shared Excel</span>
-              </button>
+              </MaterialButton>
             )}
 
-            <button
-              type="button"
+            <MaterialButton
+              variant="primary"
+              size="md"
+              icon="download"
+              className="bg-emerald-700 hover:bg-emerald-800"
               onClick={handleExportExcel}
-              className="md2-btn min-h-[40px] px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-[4px] text-xs font-sans font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors shadow-xs"
             >
-              <MaterialIcon name="download" size={16} />
               <span>Download Excel (.xlsx)</span>
-            </button>
+            </MaterialButton>
 
-            <button
-              type="button"
+            <MaterialButton
+              variant="tonal"
+              size="md"
+              icon={copiedTsv ? 'check' : 'content_copy'}
+              iconClassName={copiedTsv ? 'text-emerald-700' : ''}
               onClick={handleCopyTsv}
-              className="md2-btn md2-btn-outlined min-h-[40px] px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-300 rounded-[4px] text-xs font-sans font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
-              {copiedTsv ? (
-                <>
-                  <MaterialIcon name="check" size={16} className="text-emerald-700" />
-                  <span>Copied</span>
-                </>
-              ) : (
-                <>
-                  <MaterialIcon name="content_copy" size={16} />
-                  <span>Copy Table</span>
-                </>
-              )}
-            </button>
+              <span>{copiedTsv ? 'Copied' : 'Copy Table'}</span>
+            </MaterialButton>
           </div>
         </div>
 
         {isEditingExcelLink && (
           <form
             onSubmit={handleSaveSharedExcelUrl}
-            className="border-b border-stone-200 pb-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
+            className="border-b border-[#1a1a1a]/12 pb-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 m3-surface-enter"
           >
             <div className="flex-1 space-y-1">
               <label
                 htmlFor="shared-excel-url-input"
-                className="block text-xs font-sans font-semibold text-stone-800"
+                className="block text-xs font-sans font-semibold text-[#1a1a1a]"
               >
                 ဝေါဟာရအသစ်များ ထပ်တိုးရန် Shared Excel / Google Sheets လင့်ခ် ထည့်သွင်းပါ
               </label>
-              <input
-                id="shared-excel-url-input"
-                type="url"
-                value={draftExcelUrl}
-                onChange={(e) => setDraftExcelUrl(e.target.value)}
-                placeholder="https://onedrive.live.com/... သို့မဟုတ် https://docs.google.com/spreadsheets/..."
-                className="w-full min-h-[42px] px-3.5 py-2 bg-white border border-stone-300 rounded-xl text-xs sm:text-sm font-sans text-stone-900 focus:outline-none focus:border-blue-600"
-              />
+              <div className="m3-field-group px-3.5">
+                <input
+                  id="shared-excel-url-input"
+                  type="url"
+                  value={draftExcelUrl}
+                  onChange={(e) => setDraftExcelUrl(e.target.value)}
+                  placeholder="https://onedrive.live.com/... သို့မဟုတ် https://docs.google.com/spreadsheets/..."
+                  className="w-full min-h-[42px] bg-transparent border-0 py-2 text-xs sm:text-sm font-sans text-[#1a1a1a] focus:outline-none"
+                />
+              </div>
             </div>
             <div className="flex items-center gap-2 sm:self-end">
-              <button
+              <MaterialButton
                 type="submit"
-                className="md2-btn min-h-[40px] px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-[4px] text-xs font-sans font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors shadow-xs"
+                variant="primary"
+                size="md"
+                className="bg-emerald-700 hover:bg-emerald-800"
               >
-                Save Link
-              </button>
-              <button
-                type="button"
+                <span>Save Link</span>
+              </MaterialButton>
+              <MaterialButton
+                variant="outlined"
+                size="md"
+                icon="close"
                 onClick={() => setIsEditingExcelLink(false)}
                 aria-label="Cancel editing Excel link"
-                className="md2-btn md2-btn-outlined min-h-[40px] px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300 rounded-[4px] text-xs font-sans font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
-                <MaterialIcon name="close" size={16} />
                 <span>Cancel</span>
-              </button>
+              </MaterialButton>
             </div>
           </form>
         )}
 
         {/* Search & Filter Row */}
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-          <div className="relative flex-1 max-w-md">
-            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-stone-400 flex items-center">
-              <MaterialIcon name="search" size={16} />
-            </span>
+          <div className="m3-field-group flex-1 max-w-md flex items-center px-3.5 gap-2">
+            <MaterialIcon name="search" size={18} className="text-[#1a1a1a]/45 shrink-0" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="ဝေါဟာရ သို့မဟုတ် အဓိပ္ပာယ် ရှာဖွေရန်..."
-              className="w-full min-h-[42px] pl-10 pr-4 py-2 bg-white border border-stone-300 rounded-xl text-xs sm:text-sm font-sans text-stone-900 focus:outline-none focus:border-blue-600"
+              className="w-full min-h-[42px] bg-transparent border-0 py-2 text-xs sm:text-sm font-sans text-[#1a1a1a] focus:outline-none"
             />
           </div>
 
@@ -268,7 +268,7 @@ export const MizzimaGlossaryViewer: React.FC<MizzimaGlossaryViewerProps> = ({ no
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
             aria-label="Filter glossary by category"
-            className="min-h-[42px] px-3.5 py-2 bg-white border border-stone-300 rounded-xl text-xs font-sans font-medium text-stone-800 focus:outline-none focus:border-blue-600"
+            className="min-h-[42px] px-3.5 py-2 bg-white border border-[#1a1a1a]/20 rounded-[12px] text-xs font-sans font-medium text-[#1a1a1a] focus:outline-none focus:border-[#b41e1e]"
           >
             <option value="ALL">ကဏ္ဍအားလုံး ({MIZZIMA_MASTER_GLOSSARY_ENTRIES.length})</option>
             {CATEGORIES.map((cat) => (
@@ -280,11 +280,11 @@ export const MizzimaGlossaryViewer: React.FC<MizzimaGlossaryViewerProps> = ({ no
         </div>
 
         {/* Table */}
-        <div className="border border-stone-200 rounded-2xl overflow-hidden">
+        <div className="border border-[#1a1a1a]/12 rounded-[12px] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-stone-100 border-b border-stone-200 text-xs font-sans font-bold text-stone-700">
+                <tr className="bg-[#f4f1ea] border-b border-[#1a1a1a]/12 text-xs font-sans font-bold text-[#1a1a1a]">
                   <th className="py-3 px-4 w-12 tabular-nums">#</th>
                   <th className="py-3 px-4 min-w-[180px]">English / မူရင်းဝေါဟာရ</th>
                   <th className="py-3 px-4 min-w-[210px]">သုံးစွဲရမည့် မြန်မာစံနှုန်း</th>
@@ -293,20 +293,20 @@ export const MizzimaGlossaryViewer: React.FC<MizzimaGlossaryViewerProps> = ({ no
                   <th className="py-3 px-4 min-w-[180px]">အယ်ဒီတာ မှတ်ချက်</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-200 text-xs sm:text-sm font-sans">
+              <tbody className="divide-y divide-[#1a1a1a]/10 text-xs sm:text-sm font-sans">
                 {filteredEntries.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-10 text-center text-stone-500 leading-relaxed">
+                    <td colSpan={6} className="py-10 text-center text-[#1a1a1a]/55 leading-relaxed">
                       ရှာဖွေတွေ့ရှိသော ဝေါဟာရ မရှိပါ။
                     </td>
                   </tr>
                 ) : (
                   filteredEntries.map((entry, idx) => (
-                    <tr key={entry.id} className="hover:bg-stone-50/80 transition-colors">
-                      <td className="py-3 px-4 text-stone-500 font-mono text-xs tabular-nums align-top">
+                    <tr key={entry.id} className="hover:bg-[#f9f7f3] transition-colors">
+                      <td className="py-3 px-4 text-[#1a1a1a]/55 font-mono text-xs tabular-nums align-top">
                         {idx + 1}
                       </td>
-                      <td className="py-3 px-4 font-medium text-stone-950 align-top">
+                      <td className="py-3 px-4 font-medium text-[#1a1a1a] align-top">
                         {entry.burmeseTerm}
                       </td>
                       <td className="py-3 px-4 text-emerald-900 font-semibold align-top">
@@ -315,10 +315,10 @@ export const MizzimaGlossaryViewer: React.FC<MizzimaGlossaryViewerProps> = ({ no
                       <td className="py-3 px-4 text-red-700 align-top">
                         {entry.avoidUsage}
                       </td>
-                      <td className="py-3 px-4 text-stone-700 align-top">
+                      <td className="py-3 px-4 text-[#1a1a1a]/75 align-top">
                         <span className="text-xs font-medium text-blue-800">{entry.category}</span>
                       </td>
-                      <td className="py-3 px-4 text-stone-600 align-top">
+                      <td className="py-3 px-4 text-[#1a1a1a]/65 align-top">
                         {entry.notes}
                       </td>
                     </tr>
@@ -328,7 +328,7 @@ export const MizzimaGlossaryViewer: React.FC<MizzimaGlossaryViewerProps> = ({ no
             </table>
           </div>
         </div>
-      </div>
+      </MaterialCard>
     </section>
   );
 };

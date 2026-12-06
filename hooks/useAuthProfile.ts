@@ -378,17 +378,24 @@ export function useAuthProfile(notify: ToastNotifier['showToast'], onSignOutRese
       }
 
       const hasCustomKey = Boolean(userProfile.customApiKey && userProfile.customApiKey.trim().length > 0);
-      if (!hasCustomKey) {
-        if (userProfile.credits <= 0) {
-          throw new Error(
-            'ယနေ့အတွက် အခမဲ့အသုံးပြုနိုင်သော စနစ်ခရက်ဒစ် (၃၀) ကြိမ် ကုန်ဆုံးသွားပါပြီ။ Settings တွင် သင်၏ကိုယ်ပိုင် Gemini API Key ထည့်သွင်း၍ ဆက်လက်သုံးစွဲနိုင်ပါသည်။'
-          );
-        }
-        const remainingCredits = await consumeSystemCredit(currentUser.uid, userProfile.credits);
-        setUserProfile((prev) => (prev ? { ...prev, credits: remainingCredits } : prev));
+      if (!hasCustomKey && userProfile.credits <= 0) {
+        throw new Error(
+          'ယနေ့အတွက် အခမဲ့အသုံးပြုနိုင်သော စနစ်ခရက်ဒစ် (၃၀) ကြိမ် ကုန်ဆုံးသွားပါပြီ။ Settings တွင် သင်၏ကိုယ်ပိုင် Gemini API Key ထည့်သွင်း၍ ဆက်လက်သုံးစွဲနိုင်ပါသည်။'
+        );
       }
 
-      return await actionFn();
+      const result = await actionFn();
+
+      if (!hasCustomKey) {
+        try {
+          const remainingCredits = await consumeSystemCredit(currentUser.uid, userProfile.credits);
+          setUserProfile((prev) => (prev ? { ...prev, credits: remainingCredits } : prev));
+        } catch (creditErr) {
+          console.warn('Credit sync warning after generation:', creditErr);
+        }
+      }
+
+      return result;
     },
     [currentUser, userProfile]
   );
